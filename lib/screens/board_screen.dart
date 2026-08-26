@@ -307,7 +307,7 @@ class _BoardScreenContentState extends State<_BoardScreenContent> {
 
               // 4. Location Encounter Cinematic Overlay
               Positioned.fill(
-                child: LocationEncounterUI(matchId: widget.matchId),
+                child: LocationEncounterUI(matchId: matchState.matchId),
               ),
             ],
           );

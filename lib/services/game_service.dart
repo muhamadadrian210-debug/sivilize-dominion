@@ -220,56 +220,7 @@ class GameService {
     }
   }
 
-  Future<Map<String, dynamic>> endTurn(String matchId) async {
-    try {
-      final HttpsCallable callable = _functions.httpsCallable('endTurn');
-      final result = await callable.call(<String, dynamic>{
-        'matchId': matchId,
-      });
-      return Map<String, dynamic>.from(result.data);
-    } catch (e) {
-      print('Error calling endTurn: $e');
-      return {'success': false, 'error': e.toString()};
-    }
-  Future<Map<String, dynamic>> requestLoan(String matchId, int amount) async {
-    try {
-      final result = await _functions.httpsCallable('requestLoan').call({
-        'matchId': matchId,
-        'amount': amount,
-      });
-      return Map<String, dynamic>.from(result.data);
-    } catch (e) {
-    } catch (e) {
-      return {'success': false, 'error': e.toString()};
-    }
-  }
 
-  Future<Map<String, dynamic>> offerTrade(
-      String matchId, String targetPlayerId, int offerAmount, String requestTileId) async {
-    try {
-      final result = await _functions.httpsCallable('offerTrade').call({
-        'matchId': matchId,
-        'targetPlayerId': targetPlayerId,
-        'offerAmount': offerAmount,
-        'requestTileId': requestTileId,
-      });
-      return Map<String, dynamic>.from(result.data);
-    } catch (e) {
-      return {'success': false, 'error': e.toString()};
-    }
-  }
-
-  Future<Map<String, dynamic>> acceptTrade(String matchId, String tradeId) async {
-    try {
-      final result = await _functions.httpsCallable('acceptTrade').call({
-        'matchId': matchId,
-        'tradeId': tradeId,
-      });
-      return Map<String, dynamic>.from(result.data);
-    } catch (e) {
-      return {'success': false, 'error': e.toString()};
-    }
-  }
 
   Future<Map<String, dynamic>> playBotTurn(String matchId) async {
     try {

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'firebase_options.dart';
 import 'screens/board_screen.dart';
 import 'screens/tournament_dashboard.dart';
+import 'screens/login_screen.dart';
 import 'models/player_state.dart';
 
 import 'screens/matchmaking_screen.dart';
@@ -41,9 +43,9 @@ class SivilizeDominionApp extends StatelessWidget {
           ),
           useMaterial3: true,
         ),
-        initialRoute: '/',
+        home: const AuthWrapper(),
         routes: {
-          '/': (context) => const TournamentDashboard(),
+          '/dashboard': (context) => const TournamentDashboard(),
           '/matchmaking': (context) => const MatchmakingScreen(),
           '/board': (context) {
              final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
@@ -56,3 +58,30 @@ class SivilizeDominionApp extends StatelessWidget {
     );
   }
 }
+
+class AuthWrapper extends StatelessWidget {
+  const AuthWrapper({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        
+        if (snapshot.hasData && snapshot.data != null) {
+          // User is signed in
+          return const TournamentDashboard();
+        } else {
+          // User is not signed in
+          return const LoginScreen();
+        }
+      },
+    );
+  }
+}
+
