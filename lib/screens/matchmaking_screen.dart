@@ -2,9 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:model_viewer_plus/model_viewer_plus.dart';
 
 import '../theme/sivilize_theme.dart';
 import '../game/living_world_background.dart';
+import '../game/global_ai_directory.dart';
 
 class MatchmakingScreen extends StatefulWidget {
   const MatchmakingScreen({Key? key}) : super(key: key);
@@ -14,111 +16,135 @@ class MatchmakingScreen extends StatefulWidget {
 }
 
 class _MatchmakingScreenState extends State<MatchmakingScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _pulseController;
-  final List<Map<String, String>> _assembledPlayers = [];
-  String _statusHeader = "SCANNING GLOBAL SATELLITE RADAR...";
-  bool _isMatchFound = false;
-
-  // Pool of authentic international AI sovereign delegates
-  final List<Map<String, String>> _botCandidates = [
-    {'name': 'Kenji Tanaka', 'country': 'Japan', 'flag': '🇯🇵', 'city': 'Tokyo Financial Hub', 'mmr': '1040'},
-    {'name': 'Hans Gruber', 'country': 'Germany', 'flag': '🇩🇪', 'city': 'Berlin Potsdamer Platz', 'mmr': '1025'},
-    {'name': 'Evelyn Vance', 'country': 'USA', 'flag': '🇺🇸', 'city': 'Manhattan Wall Street', 'mmr': '1070'},
-    {'name': 'Arya Pratama', 'country': 'Indonesia', 'flag': '🇮🇩', 'city': 'Jakarta SCBD Gateway', 'mmr': '1015'},
-    {'name': 'Lucas Silva', 'country': 'Brazil', 'flag': '🇧🇷', 'city': 'Avenida Paulista', 'mmr': '1035'},
-    {'name': 'Liam O\'Connor', 'country': 'United Kingdom', 'flag': '🇬🇧', 'city': 'City of London', 'mmr': '1060'},
-    {'name': 'Priya Sharma', 'country': 'India', 'flag': '🇮🇳', 'city': 'Mumbai Commercial Port', 'mmr': '1045'},
-  ];
+  late AnimationController _radarController;
+  final List<Map<String, dynamic>> _assembledRoster = [];
+  String _statusTelemetry = "CALIBRATING ORBITAL SATELLITE RADAR...";
+  String _subStatus = "Broadcasting cryptographic challenge across global jurisdictions...";
+  bool _isMatchLocked = false;
+  int _countdown = 3;
+  Timer? _countdownTimer;
 
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(
+    _radarController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
-    
-    _startMatchmakingSequence();
+      duration: const Duration(seconds: 3),
+    )..repeat();
+
+    _startEsportsMatchmakingSequence();
   }
 
   @override
   void dispose() {
-    _pulseController.dispose();
+    _radarController.dispose();
+    _countdownTimer?.cancel();
     super.dispose();
   }
 
-  Future<void> _startMatchmakingSequence() async {
+  Future<void> _startEsportsMatchmakingSequence() async {
     final user = FirebaseAuth.instance.currentUser;
-    final myName = user?.displayName ?? "Sovereign Player";
-    final myUid = user?.uid ?? "player_guest_${DateTime.now().millisecondsSinceEpoch}";
+    final myName = user?.displayName ?? "Sovereign Delegate";
+    final myUid = user?.uid ?? "player_${DateTime.now().millisecondsSinceEpoch}";
 
-    // Add Player 1 (User)
+    // Step 1: Register Player 1 (Local Human Sovereign)
     setState(() {
-      _assembledPlayers.add({
+      _assembledRoster.add({
         'name': '$myName (YOU)',
         'country': 'Indonesia',
         'flag': '🇮🇩',
-        'city': 'Sovereign Delegate',
-        'mmr': '1000',
-        'isHuman': 'true',
+        'adminAddress': 'Kelurahan Senayan, Jakarta Pusat, DKI Jakarta',
+        'mmr': 1000,
+        'tier': 'Novice Associate (Placement)',
+        'strategy': 'Human Strategic Pioneer',
+        'isHuman': true,
         'uid': myUid,
+        'color': const Color(0xFF2563EB),
       });
-      _statusHeader = "CONNECTING TO GLOBAL ASIA-PACIFIC ARENA (1/4)...";
+      _statusTelemetry = "LOCAL SOVEREIGN REGISTERED (1/4)";
+      _subStatus = "Scanning for certified regional delegates in East Asia, Europe & Americas...";
     });
 
-    // Step 2: Assemble Bot 1 (After 1.0s)
+    // Fetch 3 random international delegates from authentic Global AI Directory
+    final chosenBots = GlobalAIDirectory.getRandomOpponents(3, excludeCountry: 'Indonesia');
+
+    // Step 2: Assemble Opponent 1
+    await Future.delayed(const Duration(milliseconds: 1200));
+    if (!mounted) return;
+    setState(() {
+      final b = chosenBots[0];
+      _assembledRoster.add({
+        'name': b.name,
+        'country': b.country,
+        'flag': b.flag,
+        'adminAddress': b.fullAdministrativeAddress,
+        'mmr': b.mmr,
+        'tier': b.rankTier,
+        'strategy': b.strategyProfile,
+        'isHuman': false,
+        'uid': b.id,
+        'color': b.themeColor,
+      });
+      _statusTelemetry = "DELEGATE FOUND: ${b.name} ${b.flag} (2/4)";
+      _subStatus = "Connected to ${b.localDistrict}, ${b.adminLevel2} (${b.country})...";
+    });
+
+    // Step 3: Assemble Opponent 2
     await Future.delayed(const Duration(milliseconds: 1100));
     if (!mounted) return;
     setState(() {
-      _assembledPlayers.add(_botCandidates[0]);
-      _statusHeader = "OPPONENT DETECTED: ${_botCandidates[0]['name']} ${_botCandidates[0]['flag']} (2/4)...";
+      final b = chosenBots[1];
+      _assembledRoster.add({
+        'name': b.name,
+        'country': b.country,
+        'flag': b.flag,
+        'adminAddress': b.fullAdministrativeAddress,
+        'mmr': b.mmr,
+        'tier': b.rankTier,
+        'strategy': b.strategyProfile,
+        'isHuman': false,
+        'uid': b.id,
+        'color': b.themeColor,
+      });
+      _statusTelemetry = "DELEGATE FOUND: ${b.name} ${b.flag} (3/4)";
+      _subStatus = "Connected to ${b.localDistrict}, ${b.adminLevel2} (${b.country})...";
     });
 
-    // Step 3: Assemble Bot 2 (After 1.0s)
+    // Step 4: Assemble Opponent 3 (Roster Complete)
     await Future.delayed(const Duration(milliseconds: 1000));
     if (!mounted) return;
     setState(() {
-      _assembledPlayers.add(_botCandidates[1]);
-      _statusHeader = "OPPONENT DETECTED: ${_botCandidates[1]['name']} ${_botCandidates[1]['flag']} (3/4)...";
+      final b = chosenBots[2];
+      _assembledRoster.add({
+        'name': b.name,
+        'country': b.country,
+        'flag': b.flag,
+        'adminAddress': b.fullAdministrativeAddress,
+        'mmr': b.mmr,
+        'tier': b.rankTier,
+        'strategy': b.strategyProfile,
+        'isHuman': false,
+        'uid': b.id,
+        'color': b.themeColor,
+      });
+      _isMatchLocked = true;
+      _statusTelemetry = "ARENA ROSTER VERIFIED (4/4)";
+      _subStatus = "All 4 Sovereign Jurisdictions synchronized. Initializing 3D Tabletop...";
     });
 
-    // Step 4: Assemble Bot 3 (After 1.0s)
-    await Future.delayed(const Duration(milliseconds: 1000));
-    if (!mounted) return;
-    setState(() {
-      _assembledPlayers.add(_botCandidates[2]);
-      _statusHeader = "FINAL OPPONENT: ${_botCandidates[2]['name']} ${_botCandidates[2]['flag']} (4/4)...";
-      _isMatchFound = true;
-    });
-
-    // Create Match in Firestore & Launch 3D Board
-    await Future.delayed(const Duration(milliseconds: 1200));
-    if (!mounted) return;
-
+    // Step 5: Countdown & Match Initiation
     final matchId = 'match_${DateTime.now().millisecondsSinceEpoch}';
-    final Map<String, dynamic> playersMap = {
-      myUid: {
-        'name': myName,
-        'country': 'Indonesia',
-        'flag': '🇮🇩',
-        'cash': 1500000,
-        'position': 0,
-        'isBot': false,
-        'color': '#2563EB',
-      }
-    };
+    final Map<String, dynamic> playersMap = {};
 
-    for (int i = 0; i < 3; i++) {
-      final bot = _botCandidates[i];
-      final botUid = 'bot_${i + 1}_${bot['name']!.toLowerCase().replaceAll(' ', '_')}';
-      playersMap[botUid] = {
-        'name': bot['name'],
-        'country': bot['country'],
-        'flag': bot['flag'],
+    for (var r in _assembledRoster) {
+      playersMap[r['uid'] as String] = {
+        'name': r['name'],
+        'country': r['country'],
+        'flag': r['flag'],
+        'adminAddress': r['adminAddress'],
         'cash': 1500000,
         'position': 0,
-        'isBot': true,
-        'color': (i == 0) ? '#EC4899' : (i == 1) ? '#10B981' : '#F59E0B',
+        'isBot': !(r['isHuman'] as bool),
       };
     }
 
@@ -130,16 +156,25 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with SingleTicker
         'currentTurnUid': myUid,
         'turnPhase': 'ROLL',
         'players': playersMap,
-        'turnOrder': [myUid, ...playersMap.keys.where((k) => k != myUid)],
+        'turnOrder': _assembledRoster.map((r) => r['uid'] as String).toList(),
         'turnIndex': 0,
         'round': 1,
       });
     } catch (e) {
-      debugPrint("Offline match fallback mode: $e");
+      debugPrint("Offline match fallback: $e");
     }
 
-    if (!mounted) return;
-    Navigator.pushReplacementNamed(context, '/board', arguments: {'matchId': matchId});
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return;
+      setState(() {
+        if (_countdown > 1) {
+          _countdown--;
+        } else {
+          timer.cancel();
+          Navigator.pushReplacementNamed(context, '/board', arguments: {'matchId': matchId});
+        }
+      });
+    });
   }
 
   @override
@@ -149,190 +184,393 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with SingleTicker
       body: LivingWorldBackground(
         timeOfDay: TimeOfDayPreset.sunset,
         biome: RegionalBiome.globalArena,
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: Container(
-              width: 680,
-              decoration: SivilizeTheme.luxuryPanel(
-                isGoldenBorder: true,
-                backgroundColor: SivilizeTheme.charcoal.withOpacity(0.95),
-              ),
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Top Title
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+            child: Column(
+              children: [
+                // 1. Top Esports Broadcast Header
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: SivilizeTheme.deepNavy,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: SivilizeTheme.goldBorder),
+                          ),
+                          child: const Icon(Icons.satellite_alt_rounded, color: SivilizeTheme.champagneGold, size: 20),
+                        ),
+                        const SizedBox(width: 14),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "SIVILIZE DOMINION • GLOBAL ESPORTS ARENA",
+                              style: SivilizeTheme.headerDisplay.copyWith(
+                                fontSize: 16,
+                                letterSpacing: 3.0,
+                              ),
+                            ),
+                            const Text(
+                              "SATELLITE MATCHMAKING & JURISDICTIONAL PROTOCOL",
+                              style: SivilizeTheme.labelMuted,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: SivilizeTheme.charcoal.withOpacity(0.9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _isMatchLocked ? SivilizeTheme.emeraldYield : SivilizeTheme.goldBorder,
+                        ),
+                      ),
+                      child: Row(
                         children: [
-                          const Text('🛰️ ', style: TextStyle(fontSize: 20)),
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _isMatchLocked ? SivilizeTheme.emeraldYield : SivilizeTheme.metallicGold,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
                           Text(
-                            "GLOBAL SATELLITE MATCHMAKING",
-                            style: SivilizeTheme.headerDisplay.copyWith(
-                              fontSize: 16,
-                              letterSpacing: 2.5,
+                            _isMatchLocked ? "MATCH LOCKED IN ($_countdown)" : "RADAR ACTIVE (12ms)",
+                            style: TextStyle(
+                              color: _isMatchLocked ? SivilizeTheme.emeraldYield : SivilizeTheme.champagneGold,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
                             ),
                           ),
                         ],
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: SivilizeTheme.deepNavy,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: SivilizeTheme.goldBorder),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // 2. Central Radar Hologram & Status Banner
+                Expanded(
+                  flex: 4,
+                  child: Row(
+                    children: [
+                      // 3D Orbital Globe Radar
+                      Expanded(
+                        flex: 4,
+                        child: Container(
+                          decoration: SivilizeTheme.luxuryPanel(
+                            isGoldenBorder: true,
+                            backgroundColor: SivilizeTheme.charcoal.withOpacity(0.8),
+                          ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              // 3D Rotating Globe
+                              const Positioned.fill(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.all(Radius.circular(13)),
+                                  child: Opacity(
+                                    opacity: 0.75,
+                                    child: ModelViewer(
+                                      src: 'https://modelviewer.dev/shared-assets/models/Earthcloud.glb',
+                                      alt: 'Global Satellite Radar',
+                                      autoRotate: true,
+                                      rotationPerSecond: '18deg',
+                                      cameraControls: false,
+                                      disableZoom: true,
+                                      disablePan: true,
+                                      backgroundColor: Colors.transparent,
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              // Radar Sweep Rings
+                              AnimatedBuilder(
+                                animation: _radarController,
+                                builder: (context, child) {
+                                  return Container(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: SivilizeTheme.metallicGold.withOpacity(0.35 * (1.0 - _radarController.value)),
+                                        width: 2.0,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+
+                              // Radar Grid Crosshair Overlay
+                              Positioned(
+                                bottom: 12,
+                                left: 16,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black87,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: SivilizeTheme.darkBorder),
+                                  ),
+                                  child: const Text(
+                                    "LAT: -6.2088° S | LNG: 106.8456° E [AP-SOUTHEAST]",
+                                    style: TextStyle(
+                                      color: SivilizeTheme.mutedSlate,
+                                      fontSize: 10,
+                                      fontFamily: 'Courier',
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: Text(
-                          _isMatchFound ? "ARENA READY" : "SCANNING...",
-                          style: TextStyle(
-                            color: _isMatchFound ? SivilizeTheme.emeraldYield : SivilizeTheme.champagneGold,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
+                      ),
+
+                      const SizedBox(width: 24),
+
+                      // Status & Telemetry Readout
+                      Expanded(
+                        flex: 6,
+                        child: Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: SivilizeTheme.luxuryPanel(
+                            backgroundColor: SivilizeTheme.charcoal.withOpacity(0.85),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.flash_on_rounded, color: SivilizeTheme.champagneGold, size: 18),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    "MATCH PROTOCOL STATUS",
+                                    style: SivilizeTheme.goldAccentText.copyWith(fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                _statusTelemetry,
+                                style: const TextStyle(
+                                  color: SivilizeTheme.ivory,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.5,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                _subStatus,
+                                style: SivilizeTheme.labelMuted.copyWith(fontSize: 12, height: 1.5),
+                              ),
+                              const SizedBox(height: 20),
+                              LinearProgressIndicator(
+                                value: _assembledRoster.length / 4.0,
+                                color: _isMatchLocked ? SivilizeTheme.emeraldYield : SivilizeTheme.metallicGold,
+                                backgroundColor: SivilizeTheme.deepNavy,
+                                minHeight: 6,
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const Divider(color: SivilizeTheme.darkBorder, height: 32),
+                ),
 
-                  // Radar Pulsar Display
-                  AnimatedBuilder(
-                    animation: _pulseController,
-                    builder: (context, child) {
-                      return Container(
-                        width: 130 + (_pulseController.value * 20),
-                        height: 130 + (_pulseController.value * 20),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(
-                            colors: [
-                              SivilizeTheme.metallicGold.withOpacity(0.2),
-                              SivilizeTheme.deepNavy.withOpacity(0.6),
-                              Colors.transparent,
-                            ],
-                          ),
-                          border: Border.all(
-                            color: SivilizeTheme.metallicGold.withOpacity(1.0 - (_pulseController.value * 0.4)),
-                            width: 2.0,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: SivilizeTheme.metallicGold.withOpacity(0.35 * (1.0 - _pulseController.value)),
-                              blurRadius: 30,
-                              spreadRadius: 6,
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Icon(
-                            _isMatchFound ? Icons.verified_user_rounded : Icons.radar_rounded,
-                            size: 54,
-                            color: _isMatchFound ? SivilizeTheme.emeraldYield : SivilizeTheme.metallicGold,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 24),
+                const SizedBox(height: 20),
 
-                  // Status Message
-                  Text(
-                    _statusHeader,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: SivilizeTheme.ivory,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // 4-Player Assemble Grid
-                  Column(
+                // 3. 4-Slot Sovereign Roster Cards (AAA Esports Grid)
+                Expanded(
+                  flex: 5,
+                  child: Row(
                     children: List.generate(4, (index) {
-                      final hasPlayer = index < _assembledPlayers.length;
-                      final player = hasPlayer ? _assembledPlayers[index] : null;
+                      final hasPlayer = index < _assembledRoster.length;
+                      final player = hasPlayer ? _assembledRoster[index] : null;
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: hasPlayer ? SivilizeTheme.deepNavy.withOpacity(0.7) : Colors.black.withOpacity(0.3),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: hasPlayer ? SivilizeTheme.goldBorder : SivilizeTheme.darkBorder,
+                      return Expanded(
+                        child: Container(
+                          margin: EdgeInsets.only(
+                            right: index < 3 ? 16 : 0,
                           ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  hasPlayer ? player!['flag']! : "⏳",
-                                  style: const TextStyle(fontSize: 20),
-                                ),
-                                const SizedBox(width: 12),
-                                Column(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: hasPlayer
+                                ? SivilizeTheme.charcoal.withOpacity(0.95)
+                                : Colors.black.withOpacity(0.35),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: hasPlayer
+                                  ? (player!['isHuman'] as bool
+                                      ? SivilizeTheme.metallicGold
+                                      : SivilizeTheme.goldBorder)
+                                  : SivilizeTheme.darkBorder,
+                              width: hasPlayer && (player!['isHuman'] as bool) ? 2.0 : 1.0,
+                            ),
+                            boxShadow: hasPlayer
+                                ? [
+                                    BoxShadow(
+                                      color: (player!['color'] as Color).withOpacity(0.2),
+                                      blurRadius: 16,
+                                      spreadRadius: 1,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: hasPlayer
+                              ? Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
-                                      hasPlayer ? player!['name']! : "Searching Sovereign Delegate...",
-                                      style: TextStyle(
-                                        color: hasPlayer ? SivilizeTheme.ivory : SivilizeTheme.mutedSlate,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
+                                    // Slot Header & Flag
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          player!['flag'] as String,
+                                          style: const TextStyle(fontSize: 26),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withOpacity(0.5),
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(color: SivilizeTheme.darkBorder),
+                                          ),
+                                          child: Text(
+                                            "MMR ${player['mmr']}",
+                                            style: const TextStyle(
+                                              color: SivilizeTheme.champagneGold,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              fontFamily: 'Courier',
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+
+                                    // Delegate Name & Badge
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          player['name'] as String,
+                                          style: const TextStyle(
+                                            color: SivilizeTheme.ivory,
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 13,
+                                            letterSpacing: 0.8,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          player['tier'] as String,
+                                          style: TextStyle(
+                                            color: player['isHuman'] as bool
+                                                ? SivilizeTheme.champagneGold
+                                                : SivilizeTheme.mutedSlate,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+
+                                    // Full Local 4-Tier Administrative Address (Kelurahan / Chome / Kiez)
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withOpacity(0.4),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            "LOCAL JURISDICTION:",
+                                            style: TextStyle(
+                                              color: SivilizeTheme.champagneGold,
+                                              fontSize: 8,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            player['adminAddress'] as String,
+                                            style: const TextStyle(
+                                              color: SivilizeTheme.ivory,
+                                              fontSize: 10,
+                                              height: 1.3,
+                                            ),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
                                       ),
                                     ),
+
+                                    // Strategy Archetype
                                     Text(
-                                      hasPlayer ? '${player!['city']} • ${player['country']}' : 'Global Satellite Queue',
+                                      '⚡ ${player['strategy']}',
                                       style: const TextStyle(
-                                        color: SivilizeTheme.mutedSlate,
-                                        fontSize: 10,
+                                        color: SivilizeTheme.emeraldYield,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w600,
                                       ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ],
-                                ),
-                              ],
-                            ),
-                            if (hasPlayer)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.4),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: SivilizeTheme.darkBorder),
-                                ),
-                                child: Text(
-                                  "MMR ${player!['mmr']}",
-                                  style: const TextStyle(
-                                    color: SivilizeTheme.champagneGold,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
+                                )
+                              : const Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: SivilizeTheme.mutedSlate,
+                                        ),
+                                      ),
+                                      SizedBox(height: 12),
+                                      Text(
+                                        "SEARCHING DELEGATE...",
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: SivilizeTheme.mutedSlate,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 1.0,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                          ],
                         ),
                       );
                     }),
                   ),
-                  const SizedBox(height: 20),
-
-                  // Cancel / Back Button
-                  if (!_isMatchFound)
-                    ElevatedButton(
-                      style: SivilizeTheme.secondaryNavyButton(),
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text("CANCEL SEARCH"),
-                    ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
