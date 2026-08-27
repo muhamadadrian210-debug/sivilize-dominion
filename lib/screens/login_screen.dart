@@ -4,6 +4,9 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'dart:ui';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
 
+import '../game/living_world_background.dart';
+import '../theme/sivilize_theme.dart';
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -68,12 +71,15 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          // 1. 3D Model Background
-          const Positioned.fill(
-            child: Opacity(
-              opacity: 0.6,
+      body: LivingWorldBackground(
+        timeOfDay: TimeOfDayPreset.sunset,
+        biome: RegionalBiome.globalArena,
+        child: Stack(
+          children: [
+            // 1. 3D Model Background
+            const Positioned.fill(
+              child: Opacity(
+                opacity: 0.6,
               child: ModelViewer(
                 src: 'https://modelviewer.dev/shared-assets/models/Earthcloud.glb', // A dramatic earth model
                 alt: 'Sivilize Dominion 3D Background',
@@ -271,9 +277,10 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   ),
                 ),
               ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

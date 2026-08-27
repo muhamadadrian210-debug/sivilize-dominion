@@ -8,6 +8,8 @@ import '../models/player_state.dart';
 import '../models/match_state_provider.dart';
 import 'sivilize_3d_engine.dart';
 
+import 'living_world_background.dart';
+
 /// Luxury 3D Board Game Engine & Interactive Viewport
 class Sivilize3DGame extends StatefulWidget {
   final VoidCallback? onRollDiceTrigger;
@@ -59,23 +61,36 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
         final currentPos = playerState.position % 40;
         final currentTile = kGlobalBoardTiles[currentPos];
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final boardDimension = math.min(constraints.maxWidth, constraints.maxHeight) * 0.92;
+        // Map regional position to living biome
+        RegionalBiome currentBiome = RegionalBiome.globalArena;
+        if (currentTile.country == "Indonesia") {
+          currentBiome = RegionalBiome.nttTropicalSavanna;
+        } else if (currentTile.country == "Japan") {
+          currentBiome = RegionalBiome.tokyoMetropolis;
+        } else if (currentTile.country == "Switzerland") {
+          currentBiome = RegionalBiome.zurichAlpine;
+        }
 
-            return Stack(
-              children: [
-                // 1. Luxury Tabletop Background (Obsidian & Walnut PBR Grain)
-                Positioned.fill(
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      gradient: SivilizeTheme.tabletopGradient,
-                    ),
-                    child: CustomPaint(
-                      painter: _TabletopTexturePainter(),
+        return LivingWorldBackground(
+          timeOfDay: TimeOfDayPreset.sunset,
+          biome: currentBiome,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final boardDimension = math.min(constraints.maxWidth, constraints.maxHeight) * 0.92;
+
+              return Stack(
+                children: [
+                  // 1. Luxury Tabletop Background (Obsidian & Walnut PBR Grain)
+                  Positioned.fill(
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        gradient: SivilizeTheme.tabletopGradient,
+                      ),
+                      child: CustomPaint(
+                        painter: _TabletopTexturePainter(),
+                      ),
                     ),
                   ),
-                ),
 
                 // 2. Interactive 3D Perspective Board Container
                 Center(
@@ -252,10 +267,11 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
               ],
             );
           },
-        );
-      },
-    );
-  }
+        ),
+      );
+    },
+  );
+}
 
   /// Builds an individual 3D physical tile around the perimeter of the board
   Widget _build3DBoardTile({
