@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'firebase_options.dart';
+import 'screens/landing_page_screen.dart';
 import 'screens/board_screen.dart';
 import 'screens/tournament_dashboard.dart';
 import 'screens/login_screen.dart';
@@ -43,8 +44,9 @@ class SivilizeDominionApp extends StatelessWidget {
           ),
           useMaterial3: true,
         ),
-        home: const AuthWrapper(),
+        home: const LandingPageScreen(),
         routes: {
+          '/auth': (context) => const AuthWrapper(),
           '/dashboard': (context) => const TournamentDashboard(),
           '/matchmaking': (context) => const MatchmakingScreen(),
           '/board': (context) {
