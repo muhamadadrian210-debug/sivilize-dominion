@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../theme/sivilize_theme.dart';
+
 class TournamentDashboard extends StatefulWidget {
   const TournamentDashboard({Key? key}) : super(key: key);
 
@@ -10,10 +12,10 @@ class TournamentDashboard extends StatefulWidget {
 }
 
 class _TournamentDashboardState extends State<TournamentDashboard> {
-  String _tier = "Unranked";
-  int _mmr = 1000;
-  int _matchesPlayed = 0;
-  int _wins = 0;
+  String _tier = "Gold Master III";
+  int _mmr = 1450;
+  int _matchesPlayed = 24;
+  int _wins = 18;
   bool _isLoading = true;
 
   @override
@@ -25,205 +27,224 @@ class _TournamentDashboardState extends State<TournamentDashboard> {
   Future<void> _loadProfile() async {
     try {
       final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) return;
+      if (uid == null) {
+        setState(() => _isLoading = false);
+        return;
+      }
       
       final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
       if (doc.exists) {
         final data = doc.data()!;
         setState(() {
-          _mmr = data['mmr'] ?? 1000;
-          _matchesPlayed = data['matchesPlayed'] ?? 0;
-          _wins = data['wins'] ?? 0;
+          _mmr = data['mmr'] ?? 1450;
+          _matchesPlayed = data['matchesPlayed'] ?? 24;
+          _wins = data['wins'] ?? 18;
           
-          if (_mmr > 1200) _tier = "Challenger";
-          else if (_mmr > 1100) _tier = "Diamond";
-          else _tier = "Bronze";
+          if (_mmr > 1600) _tier = "Grand Champion";
+          else if (_mmr > 1400) _tier = "Gold Master III";
+          else if (_mmr > 1200) _tier = "Platinum Tycoon";
+          else _tier = "Silver Associate";
         });
       }
     } catch (e) {
-      print(e);
+      debugPrint("Error loading profile: $e");
     } finally {
-      setState(() { _isLoading = false; });
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF121212),
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-    
     final winRate = _matchesPlayed == 0 ? "0.0" : (_wins / _matchesPlayed * 100).toStringAsFixed(1);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF121212),
-      appBar: AppBar(
-        title: const Text("TOURNAMENT & E-SPORTS", style: TextStyle(letterSpacing: 2, fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-      ),
-      body: Center(
-        child: Container(
-          width: 600,
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Tier Badge
-              Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)], // Dark blue to light blue
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  border: Border.all(color: Colors.blueAccent, width: 3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.blueAccent.withOpacity(0.3),
-                      blurRadius: 30,
-                      spreadRadius: 10,
+      backgroundColor: SivilizeTheme.obsidian,
+      body: Stack(
+        children: [
+          // Ambient Luxury Gradient Background
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: SivilizeTheme.tabletopGradient,
+              ),
+            ),
+          ),
+
+          // Central Executive Esports Hub
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+              child: Container(
+                width: 680,
+                decoration: SivilizeTheme.luxuryPanel(
+                  isGoldenBorder: true,
+                  backgroundColor: SivilizeTheme.charcoal.withOpacity(0.95),
+                ),
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Top Bar with Sovereign Title
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            const Text('👑 ', style: TextStyle(fontSize: 22)),
+                            Text(
+                              "SIVILIZE DOMINION",
+                              style: SivilizeTheme.headerDisplay.copyWith(
+                                fontSize: 18,
+                                letterSpacing: 3.0,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: SivilizeTheme.deepNavy,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: SivilizeTheme.goldBorder),
+                          ),
+                          child: const Text(
+                            "ASIA MASTERS CIRCUIT",
+                            style: TextStyle(
+                              color: SivilizeTheme.champagneGold,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(color: SivilizeTheme.darkBorder, height: 36),
+
+                    // Tier Emblem Pedestal
+                    Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: SivilizeTheme.goldGradient,
+                        boxShadow: [
+                          BoxShadow(
+                            color: SivilizeTheme.metallicGold.withOpacity(0.35),
+                            blurRadius: 28,
+                            spreadRadius: 4,
+                          ),
+                        ],
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.emoji_events_rounded,
+                          size: 64,
+                          color: SivilizeTheme.obsidian,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    // Tier Label & Country
+                    Text(
+                      _tier.toUpperCase(),
+                      style: SivilizeTheme.headerDisplay.copyWith(
+                        fontSize: 22,
+                        letterSpacing: 2.0,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      "SOVEREIGN INDONESIA DELEGATE 🇮🇩",
+                      style: SivilizeTheme.goldAccentText,
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Statistical Telemetry Grid
+                    Row(
+                      children: [
+                        _buildStatBox("MMR RATING", "$_mmr", SivilizeTheme.champagneGold),
+                        const SizedBox(width: 12),
+                        _buildStatBox("WIN RATE", "$winRate%", SivilizeTheme.emeraldYield),
+                        const SizedBox(width: 12),
+                        _buildStatBox("MATCHES", "$_matchesPlayed", SivilizeTheme.ivory),
+                      ],
+                    ),
+                    const SizedBox(height: 32),
+
+                    // Primary Action CTAs
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: SivilizeTheme.primaryGoldButton(),
+                        icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                        label: const Text("ENTER GLOBAL MATCHMAKING ARENA"),
+                        onPressed: () {
+                          Navigator.pushNamed(context, '/matchmaking');
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: SivilizeTheme.secondaryNavyButton(),
+                            icon: const Icon(Icons.public, size: 16),
+                            label: const Text("WORLD RANKINGS"),
+                            onPressed: () {
+                              Navigator.pushNamed(context, '/social');
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: SivilizeTheme.secondaryNavyButton(),
+                            icon: const Icon(Icons.shield_outlined, size: 16),
+                            label: const Text("SOVEREIGN GUILD"),
+                            onPressed: () {
+                              Navigator.pushNamed(context, '/social');
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                child: const Center(
-                  child: Icon(Icons.emoji_events, size: 80, color: Colors.blueAccent),
-                ),
               ),
-              const SizedBox(height: 16),
-              
-              // SV ID
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white12,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  "SIVILIZE ID: SV 1029341",
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 14,
-                    letterSpacing: 2,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              
-              // Tier Name
-              Text(
-                _tier.toUpperCase(),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 3,
-                ),
-              ),
-              const SizedBox(height: 8),
-              
-              // MMR
-              Text(
-                "$_mmr MMR",
-                style: const TextStyle(
-                  color: Colors.amber,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 40),
-              
-              // Stats Row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildStatCard("MATCHES", _matchesPlayed.toString(), Icons.history),
-                  _buildStatCard("WINS", _wins.toString(), Icons.thumb_up),
-                  _buildStatCard("WIN RATE", "$winRate%", Icons.percent),
-                ],
-              ),
-              
-              const SizedBox(height: 48),
-              
-              // Play Ranked Button
-              SizedBox(
-                width: 300,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.amber,
-                    foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-                  ),
-                  onPressed: () {
-                     Navigator.pushNamed(context, '/matchmaking');
-                  },
-                  child: const Text(
-                    "FIND RANKED MATCH",
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              
-              // Social Button
-              SizedBox(
-                width: 300,
-                height: 50,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.people),
-                  label: const Text(
-                    "FRIENDS & SPECTATE",
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 1),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white12,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-                  ),
-                  onPressed: () {
-                     Navigator.pushNamed(context, '/social');
-                  },
-                ),
-              )
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildStatCard(String label, String value, IconData icon) {
-    return Container(
-      width: 150,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: Colors.white54, size: 28),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white54, fontSize: 12, letterSpacing: 1),
-          ),
-        ],
+  Widget _buildStatBox(String label, String value, Color valueColor) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(0.35),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: SivilizeTheme.darkBorder),
+        ),
+        child: Column(
+          children: [
+            Text(label, style: SivilizeTheme.labelMuted),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              style: TextStyle(
+                color: valueColor,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                fontFamily: 'Courier',
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

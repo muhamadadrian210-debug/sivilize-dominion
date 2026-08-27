@@ -1,301 +1,286 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/player_state.dart';
 import '../services/game_service.dart';
+import '../theme/sivilize_theme.dart';
 
 class LocationEncounterUI extends StatelessWidget {
   final String matchId;
 
-  const LocationEncounterUI({Key? key, required this.matchId})
-    : super(key: key);
+  const LocationEncounterUI({Key? key, required this.matchId}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return Consumer<PlayerState>(
       builder: (context, state, child) {
         if (state.encounterType == "NONE") {
-          return const SizedBox.shrink(); // Hidden when not active
+          return const SizedBox.shrink();
         }
 
         final tileData = state.currentTileData ?? {};
-        final tileName = tileData['name'] ?? 'Unknown Location';
-        final country = tileData['country'] ?? 'International Waters';
+        final tileName = tileData['name'] ?? 'Strategic Territory';
+        final country = tileData['country'] ?? 'International';
         final currency = tileData['currency'] ?? 'USD';
         final exchangeRate = (tileData['exchangeRate'] as num?)?.toDouble() ?? 1.0;
-        
+
         final priceUsd = tileData['price'] ?? 0;
         final rentUsd = tileData['rent'] ?? 0;
-        
+
         final localPrice = (priceUsd * exchangeRate).toStringAsFixed(0);
         final localRent = (rentUsd * exchangeRate).toStringAsFixed(0);
-        
+
         String flag = "🌍";
         if (country == "Indonesia") flag = "🇮🇩";
         if (country == "Japan") flag = "🇯🇵";
         if (country == "Germany") flag = "🇩🇪";
         if (country == "USA") flag = "🇺🇸";
+        if (country == "Singapore") flag = "🇸🇬";
+        if (country == "Switzerland") flag = "🇨🇭";
+        if (country == "UK") flag = "🇬🇧";
+        if (country == "France") flag = "🇫🇷";
 
-        return Container(
-          color: Colors.black.withOpacity(0.8), // Cinematic dim
-          child: Center(
-            child: Container(
-              width: 400,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1E1E1E), // Dark premium theme
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Colors.amber.withOpacity(0.5),
-                  width: 2,
+        return Material(
+          color: Colors.black.withOpacity(0.72),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: Center(
+              child: Container(
+                width: 440,
+                margin: const EdgeInsets.symmetric(horizontal: 20),
+                decoration: SivilizeTheme.luxuryPanel(
+                  isGoldenBorder: true,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.5),
-                    blurRadius: 20,
-                    spreadRadius: 5,
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Cinematic Title Placeholder
-                  Text(
-                    "$flag ${tileName.toUpperCase()}",
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "Region: $country | Currency: $currency",
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
-                      fontSize: 14,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  const Divider(color: Colors.white24, height: 32),
-
-                  // Property Info
-                  if (state.encounterType == "UNOWNED_PROPERTY" ||
-                      state.encounterType == "PAY_RENT") ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          "LOCAL PRICE",
-                          style: TextStyle(color: Colors.grey),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Gilded Header Deed Banner
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
                         ),
-                        Text(
-                          "$currency $localPrice",
-                          style: const TextStyle(
-                            color: Colors.amber,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(13)),
+                        border: Border(
+                          bottom: BorderSide(color: SivilizeTheme.goldBorder, width: 1),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          "YOUR COST (USD)",
-                          style: TextStyle(color: Colors.grey, fontSize: 12),
-                        ),
-                        Text(
-                          "\$$priceUsd",
-                          style: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          "EXPECTED RENT",
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                        Text(
-                          "$currency $localRent",
-                          style: const TextStyle(
-                            color: Colors.amber,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-
-                  // Action Buttons based on state
-                  if (state.encounterType == "UNOWNED_PROPERTY")
-                    _buildActionButton(
-                      context,
-                      "BUY LAND",
-                      "Exchange \$$priceUsd for $currency $localPrice",
-                      Icons.landscape,
-                      Colors.green,
-                      () async {
-                        final gameService = GameService();
-                        final res = await gameService.buyProperty(
-                          matchId,
-                          state.position,
-                        );
-                        if (res['success'] == true) {
-                          state.updateCash(res['newCash']);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text("Property Acquired!"),
-                              backgroundColor: Colors.green,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: SivilizeTheme.deepNavy,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: SivilizeTheme.darkBorder),
                             ),
-                          );
-                        }
-                        state.resolveEncounter();
-                      },
-                      isDisabled: state.cash < priceUsd,
-                    ),
-
-                  if (state.encounterType == "PAY_RENT")
-                    _buildActionButton(
-                      context,
-                      "PAY RENT",
-                      "Auto-convert to pay $currency $localRent",
-                      Icons.money_off,
-                      Colors.redAccent,
-                      () async {
-                        final gameService = GameService();
-                        final res = await gameService.payRent(
-                          matchId,
-                          state.position,
-                        );
-                        if (res['success'] == true) {
-                          state.updateCash(
-                            state.cash - (res['rentPaid'] as int),
-                          );
-                          if (res['isBankrupt'] == true) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  "BANKRUPT! You have been eliminated.",
+                            child: Text(flag, style: const TextStyle(fontSize: 24)),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tileName.toUpperCase(),
+                                  style: SivilizeTheme.headerDisplay.copyWith(
+                                    fontSize: 16,
+                                    letterSpacing: 1.5,
+                                  ),
                                 ),
-                              ),
-                            );
-                          }
-                        }
-                        state.resolveEncounter();
-                      },
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$country • Sovereign Real Estate Jurisdiction',
+                                  style: SivilizeTheme.labelMuted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
 
-                  if (state.encounterType == "OWNED_PROPERTY")
-                    _buildActionButton(
-                      context,
-                      "BUILD",
-                      "Upgrade your property for \$${priceUsd * 0.5}",
-                      Icons.home,
-                      Colors.blueAccent,
-                      () async {
-                        final gameService = GameService();
-                        final res = await gameService.upgradeProperty(
-                          matchId,
-                          state.position,
-                        );
-                        if (res['success'] == true) {
-                          state.updateCash(res['newCash'] as int);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                "Property upgraded to Level ${res['newLevel']}",
-                              ),
+                    // Financial Ledger & Yield Breakdown
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: [
+                          if (state.encounterType == "UNOWNED_PROPERTY" || state.encounterType == "PAY_RENT") ...[
+                            _buildLedgerRow(
+                              title: "ACQUISITION VALUATION",
+                              usdValue: "\$$priceUsd",
+                              localValue: "$currency $localPrice",
+                              isHighlight: state.encounterType == "UNOWNED_PROPERTY",
                             ),
-                          );
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text("Upgrade failed: ${res['error']}"),
+                            const SizedBox(height: 12),
+                            _buildLedgerRow(
+                              title: "BASE RENT YIELD",
+                              usdValue: "\$$rentUsd",
+                              localValue: "$currency $localRent",
+                              isHighlight: state.encounterType == "PAY_RENT",
+                              highlightColor: state.encounterType == "PAY_RENT" ? SivilizeTheme.crimsonHazard : SivilizeTheme.emeraldYield,
                             ),
-                          );
-                        }
-                        state.resolveEncounter();
-                      },
-                      isDisabled: state.cash < (priceUsd * 0.5),
-                    ),
+                            const SizedBox(height: 12),
+                            _buildLedgerRow(
+                              title: "EXCHANGE RATE (LIVE)",
+                              usdValue: "1.00 USD",
+                              localValue: "$exchangeRate $currency",
+                              isSecondary: true,
+                            ),
+                            const SizedBox(height: 20),
+                          ],
 
-                  if (state.encounterType == "CHANCE_CARD")
-                    _buildActionButton(
-                      context,
-                      "DRAW CARD",
-                      "Take a chance card",
-                      Icons.style,
-                      Colors.purpleAccent,
-                      () async {
-                        final gameService = GameService();
-                        final res = await gameService.drawChanceCard(matchId);
-                        if (res['success'] == true) {
-                          final amount = res['amountEffect'] as int;
-                          final cardText = res['cardText'] as String;
-                          
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                "$cardText\n\n${amount >= 0 ? '+' : ''}\$${amount.abs()}",
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                          // Action Buttons
+                          if (state.encounterType == "UNOWNED_PROPERTY") ...[
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                style: SivilizeTheme.primaryGoldButton(),
+                                icon: const Icon(Icons.account_balance, size: 18),
+                                label: Text(
+                                  state.cash >= priceUsd
+                                      ? "ACQUIRE DEED (\$$priceUsd)"
+                                      : "INSUFFICIENT FUNDS",
+                                ),
+                                onPressed: state.cash >= priceUsd
+                                    ? () async {
+                                        final gameService = GameService();
+                                        final res = await gameService.buyProperty(matchId, state.position);
+                                        if (res['success'] == true) {
+                                          state.updateCash(res['newCash']);
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                              content: Text("Sovereign Title Deed Acquired!"),
+                                              backgroundColor: SivilizeTheme.emeraldYield,
+                                            ),
+                                          );
+                                        }
+                                        state.resolveEncounter();
+                                      }
+                                    : null,
                               ),
-                              backgroundColor: amount >= 0 ? Colors.green : Colors.redAccent,
-                              duration: const Duration(seconds: 4),
                             ),
-                          );
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                "Failed to draw card: ${res['error']}",
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                style: SivilizeTheme.secondaryNavyButton(),
+                                icon: const Icon(Icons.gavel, size: 16),
+                                label: const Text("PASS & INITIATE GLOBAL AUCTION"),
+                                onPressed: () async {
+                                  final gameService = GameService();
+                                  final res = await gameService.initiateAuction(matchId, state.position);
+                                  if (res['success'] != true) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text("Auction initiation: ${res['error']}"),
+                                        backgroundColor: SivilizeTheme.crimsonHazard,
+                                      ),
+                                    );
+                                  }
+                                  state.resolveEncounter();
+                                },
                               ),
                             ),
-                          );
-                        }
-                        state.resolveEncounter();
-                      },
-                    ),
+                          ],
 
-                  const SizedBox(height: 12),
-
-                  // Always allow exploring or skipping (except mandatory rent)
-                  if (state.encounterType != "PAY_RENT")
-                    _buildActionButton(
-                      context,
-                      state.encounterType == "UNOWNED_PROPERTY" ? "SKIP & AUCTION" : "EXPLORE",
-                      state.encounterType == "UNOWNED_PROPERTY" ? "Auction property to others" : "View location in 3D",
-                      state.encounterType == "UNOWNED_PROPERTY" ? Icons.gavel : Icons.visibility,
-                      Colors.white54,
-                      () async {
-                        if (state.encounterType == "UNOWNED_PROPERTY") {
-                          final gameService = GameService();
-                          final res = await gameService.initiateAuction(matchId, state.position);
-                          if (res['success'] != true) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text("Failed to start auction: ${res['error']}"),
-                                backgroundColor: Colors.redAccent,
+                          if (state.encounterType == "PAY_RENT") ...[
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: SivilizeTheme.crimsonHazard,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                icon: const Icon(Icons.payment, size: 18),
+                                label: Text("PAY MANDATORY RENT (\$$rentUsd)"),
+                                onPressed: () async {
+                                  final gameService = GameService();
+                                  final res = await gameService.payRent(matchId, state.position);
+                                  if (res['success'] == true) {
+                                    state.updateCash(state.cash - (res['rentPaid'] as int));
+                                    if (res['isBankrupt'] == true) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text("SOVEREIGN BANKRUPTCY DECLARED!"),
+                                          backgroundColor: SivilizeTheme.crimsonHazard,
+                                        ),
+                                      );
+                                    }
+                                  }
+                                  state.resolveEncounter();
+                                },
                               ),
-                            );
-                          }
-                        }
-                        state.resolveEncounter();
-                      },
-                      isOutline: true,
+                            ),
+                          ],
+
+                          if (state.encounterType == "OWNED_PROPERTY") ...[
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                style: SivilizeTheme.primaryGoldButton(),
+                                icon: const Icon(Icons.domain, size: 18),
+                                label: Text("CONSTRUCT UPGRADE (\$$priceUsd)"),
+                                onPressed: () async {
+                                  final gameService = GameService();
+                                  final res = await gameService.upgradeProperty(matchId, state.position);
+                                  if (res['success'] == true) {
+                                    state.updateCash(res['newCash'] as int);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text("Property Developed to Stage ${res['newLevel']}!"),
+                                        backgroundColor: SivilizeTheme.emeraldYield,
+                                      ),
+                                    );
+                                  }
+                                  state.resolveEncounter();
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              style: SivilizeTheme.ghostButton(),
+                              onPressed: () => state.resolveEncounter(),
+                              child: const Text("CLOSE INSPECTION"),
+                            ),
+                          ],
+
+                          if (state.encounterType == "CHANCE_CARD") ...[
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                style: SivilizeTheme.primaryGoldButton(),
+                                icon: const Icon(Icons.auto_awesome, size: 18),
+                                label: const Text("UNSEAL STRATEGIC MANDATE"),
+                                onPressed: () async {
+                                  final gameService = GameService();
+                                  final res = await gameService.drawChanceCard(matchId);
+                                  if (res['success'] == true) {
+                                    final amount = res['amountEffect'] as int;
+                                    final cardText = res['cardText'] as String;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text("$cardText (${amount >= 0 ? '+' : ''}\$$amount)"),
+                                        backgroundColor: amount >= 0 ? SivilizeTheme.emeraldYield : SivilizeTheme.crimsonHazard,
+                                      ),
+                                    );
+                                  }
+                                  state.resolveEncounter();
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -304,59 +289,57 @@ class LocationEncounterUI extends StatelessWidget {
     );
   }
 
-  Widget _buildActionButton(
-    BuildContext context,
-    String title,
-    String subtitle,
-    IconData icon,
-    Color color,
-    VoidCallback onPressed, {
-    bool isOutline = false,
-    bool isDisabled = false,
+  Widget _buildLedgerRow({
+    required String title,
+    required String usdValue,
+    required String localValue,
+    bool isHighlight = false,
+    bool isSecondary = false,
+    Color? highlightColor,
   }) {
-    final activeColor = isDisabled ? Colors.grey : color;
-    
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
-      child: InkWell(
-        onTap: isDisabled ? null : onPressed,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: isHighlight
+            ? SivilizeTheme.deepNavy.withOpacity(0.5)
+            : Colors.black.withOpacity(0.2),
         borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-          decoration: BoxDecoration(
-            color: isOutline ? Colors.transparent : activeColor.withOpacity(isDisabled ? 0.05 : 0.15),
-            border: Border.all(
-              color: isOutline ? activeColor : activeColor.withOpacity(isDisabled ? 0.2 : 0.5),
+        border: Border.all(
+          color: isHighlight ? SivilizeTheme.goldBorder : SivilizeTheme.darkBorder.withOpacity(0.5),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            title,
+            style: SivilizeTheme.labelMuted.copyWith(
+              fontSize: isSecondary ? 10 : 11,
+              color: isHighlight ? SivilizeTheme.champagneGold : SivilizeTheme.mutedSlate,
             ),
-            borderRadius: BorderRadius.circular(8),
           ),
-          child: Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Icon(icon, color: activeColor, size: 28),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: activeColor,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    Text(
-                      isDisabled ? "Insufficient Funds" : subtitle,
-                      style: TextStyle(color: isDisabled ? Colors.grey : Colors.white70, fontSize: 12),
-                    ),
-                  ],
+              Text(
+                usdValue,
+                style: TextStyle(
+                  color: highlightColor ?? (isHighlight ? SivilizeTheme.metallicGold : SivilizeTheme.ivory),
+                  fontWeight: FontWeight.w900,
+                  fontSize: isSecondary ? 12 : 14,
+                  fontFamily: 'Courier',
                 ),
               ),
-              Icon(Icons.chevron_right, color: activeColor.withOpacity(0.5)),
+              Text(
+                localValue,
+                style: TextStyle(
+                  color: SivilizeTheme.mutedSlate.withOpacity(0.8),
+                  fontSize: 10,
+                ),
+              ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
