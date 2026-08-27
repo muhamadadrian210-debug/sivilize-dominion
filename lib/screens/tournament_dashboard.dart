@@ -13,10 +13,10 @@ class TournamentDashboard extends StatefulWidget {
 }
 
 class _TournamentDashboardState extends State<TournamentDashboard> {
-  String _tier = "Gold Master III";
-  int _mmr = 1450;
-  int _matchesPlayed = 24;
-  int _wins = 18;
+  String _tier = "Novice Associate";
+  int _mmr = 1000;
+  int _matchesPlayed = 0;
+  int _wins = 0;
   bool _isLoading = true;
 
   @override
@@ -27,24 +27,44 @@ class _TournamentDashboardState extends State<TournamentDashboard> {
 
   Future<void> _loadProfile() async {
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
+      final user = FirebaseAuth.instance.currentUser;
+      final uid = user?.uid;
       if (uid == null) {
         setState(() => _isLoading = false);
         return;
       }
       
       final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-      if (doc.exists) {
+      if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
         setState(() {
-          _mmr = data['mmr'] ?? 1450;
-          _matchesPlayed = data['matchesPlayed'] ?? 24;
-          _wins = data['wins'] ?? 18;
+          _mmr = data['mmr'] ?? 1000;
+          _matchesPlayed = data['matchesPlayed'] ?? 0;
+          _wins = data['wins'] ?? 0;
           
-          if (_mmr > 1600) _tier = "Grand Champion";
+          if (_matchesPlayed == 0) _tier = "Novice Associate (Placement)";
+          else if (_mmr > 1600) _tier = "Grand Champion";
           else if (_mmr > 1400) _tier = "Gold Master III";
           else if (_mmr > 1200) _tier = "Platinum Tycoon";
-          else _tier = "Silver Associate";
+          else if (_mmr > 1050) _tier = "Silver Associate";
+          else _tier = "Novice Associate";
+        });
+      } else {
+        // Fresh initial document for new player
+        await FirebaseFirestore.instance.collection('users').doc(uid).set({
+          'displayName': user?.displayName ?? 'Sovereign Player',
+          'email': user?.email ?? '',
+          'mmr': 1000,
+          'matchesPlayed': 0,
+          'wins': 0,
+          'tier': 'Novice Associate (Placement)',
+          'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        setState(() {
+          _tier = "Novice Associate (Placement)";
+          _mmr = 1000;
+          _matchesPlayed = 0;
+          _wins = 0;
         });
       }
     } catch (e) {

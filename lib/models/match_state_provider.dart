@@ -38,31 +38,41 @@ class MatchStateProvider extends ChangeNotifier {
     if (_matchData.containsKey('players') && _matchData['players'][currentUid] != null) {
       return _matchData['players'][currentUid];
     }
-    return null;
+    return {
+      'name': 'Sovereign Player',
+      'country': 'Indonesia',
+      'flag': '🇮🇩',
+      'cash': 1500000,
+      'position': 0,
+      'isBot': false,
+    };
+  }
+
+  List<Map<String, dynamic>> get allPlayers {
+    if (_matchData.containsKey('players')) {
+      final players = _matchData['players'] as Map<String, dynamic>;
+      return players.entries.map((e) {
+        final val = Map<String, dynamic>.from(e.value);
+        val['uid'] = e.key;
+        return val;
+      }).toList();
+    }
+    return [
+      {'uid': currentUid, 'name': 'You', 'flag': '🇮🇩', 'cash': 1500000, 'position': 0},
+      {'uid': 'bot_1', 'name': 'Kenji Tanaka', 'flag': '🇯🇵', 'cash': 1500000, 'position': 0},
+      {'uid': 'bot_2', 'name': 'Hans Gruber', 'flag': '🇩🇪', 'cash': 1500000, 'position': 0},
+      {'uid': 'bot_3', 'name': 'Evelyn Vance', 'flag': '🇺🇸', 'cash': 1500000, 'position': 0},
+    ];
   }
 
   Map<String, dynamic>? get opponentData {
-    if (_matchData.containsKey('players')) {
-      final players = _matchData['players'] as Map<String, dynamic>;
-      for (var key in players.keys) {
-        if (key != currentUid) {
-          return players[key];
-        }
-      }
-    }
-    return null;
+    final opponents = allPlayers.where((p) => p['uid'] != currentUid).toList();
+    return opponents.isNotEmpty ? opponents.first : null;
   }
   
   String? get opponentUid {
-     if (_matchData.containsKey('players')) {
-      final players = _matchData['players'] as Map<String, dynamic>;
-      for (var key in players.keys) {
-        if (key != currentUid) {
-          return key;
-        }
-      }
-    }
-    return null;
+    final opp = opponentData;
+    return opp?['uid'] as String?;
   }
 
   Map<String, dynamic> get boardState => _matchData['board'] ?? {};
