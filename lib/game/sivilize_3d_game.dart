@@ -1,45 +1,32 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:model_viewer_plus/model_viewer_plus.dart';
 
-import '../theme/sivilize_theme.dart';
 import '../models/player_state.dart';
 import '../models/match_state_provider.dart';
-import 'sivilize_3d_engine.dart';
+import '../theme/sivilize_theme.dart';
+import '../game/living_world_background.dart';
+import '../game/sivilize_3d_engine.dart';
 
-import 'living_world_background.dart';
-
-/// Luxury 3D Board Game Engine & Interactive Viewport
 class Sivilize3DGame extends StatefulWidget {
-  final VoidCallback? onRollDiceTrigger;
-  const Sivilize3DGame({Key? key, this.onRollDiceTrigger}) : super(key: key);
+  const Sivilize3DGame({Key? key}) : super(key: key);
 
   @override
   State<Sivilize3DGame> createState() => _Sivilize3DGameState();
 }
 
 class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStateMixin {
-  late AnimationController _cameraController;
-  late AnimationController _diceController;
   late AnimationController _tokenPulseController;
 
-  double _cameraPitch = 0.52; // ~30 deg isometric elevation
-  double _cameraYaw = -0.15;
+  // Camera angles: Default to gentle, perfectly readable 3D perspective
+  double _cameraPitch = 0.06; // Gentle 3D perspective
+  double _cameraYaw = 0.0;
   double _zoomLevel = 1.0;
   int _selectedTileIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    _cameraController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-    _diceController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 700),
-    );
     _tokenPulseController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
@@ -48,10 +35,16 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
 
   @override
   void dispose() {
-    _cameraController.dispose();
-    _diceController.dispose();
     _tokenPulseController.dispose();
     super.dispose();
+  }
+
+  void _setCameraPreset(double pitch, double yaw, double zoom) {
+    setState(() {
+      _cameraPitch = pitch;
+      _cameraYaw = yaw;
+      _zoomLevel = zoom;
+    });
   }
 
   @override
@@ -60,6 +53,8 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
       builder: (context, playerState, matchState, child) {
         final currentPos = playerState.position % 40;
         final currentTile = kGlobalBoardTiles[currentPos];
+        final allPlayers = matchState.allPlayers;
+        final currentTurnUid = matchState.currentTurnUid;
 
         // Map regional position to living biome
         RegionalBiome currentBiome = RegionalBiome.globalArena;
@@ -76,7 +71,10 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
           biome: currentBiome,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final boardDimension = math.min(constraints.maxWidth, constraints.maxHeight) * 0.92;
+              // Ensure board fits cleanly within landscape view, leaving space for HUD docks
+              final availableHeight = constraints.maxHeight - 110;
+              final availableWidth = constraints.maxWidth - 200;
+              final boardDimension = math.max(380.0, math.min(availableWidth, availableHeight) * 0.96);
 
               return Stack(
                 children: [
@@ -92,110 +90,159 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
                     ),
                   ),
 
-                // 2. Interactive 3D Perspective Board Container
-                Center(
-                  child: GestureDetector(
-                    onScaleUpdate: (details) {
-                      setState(() {
-                        _zoomLevel = (_zoomLevel * details.scale).clamp(0.85, 1.4);
-                      });
-                    },
-                    child: Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.identity()
-                        ..setEntry(3, 2, 0.0012) // 3D Perspective Projection
-                        ..rotateX(_cameraPitch)
-                        ..rotateZ(_cameraYaw)
-                        ..scale(_zoomLevel),
+                  // 2. Camera Controls Overlay Bar (Top Center)
+                  Positioned(
+                    top: 16,
+                    left: 0,
+                    right: 0,
+                    child: Center(
                       child: Container(
-                        width: boardDimension,
-                        height: boardDimension,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0F1523),
+                          color: SivilizeTheme.charcoal.withOpacity(0.9),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: SivilizeTheme.metallicGold,
-                            width: 3.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.85),
-                              blurRadius: 40,
-                              spreadRadius: 8,
-                              offset: const Offset(0, 30),
-                            ),
-                            BoxShadow(
-                              color: SivilizeTheme.metallicGold.withOpacity(0.2),
-                              blurRadius: 20,
-                              spreadRadius: 1,
-                            ),
+                          border: Border.all(color: SivilizeTheme.darkBorder),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildCameraPresetButton("🎯 TOP-DOWN", () => _setCameraPreset(0.0, 0.0, 1.0), _cameraPitch == 0.0),
+                            const SizedBox(width: 8),
+                            _buildCameraPresetButton("📐 ISOMETRIC 3D", () => _setCameraPreset(0.24, -0.06, 1.0), _cameraPitch > 0.15),
+                            const SizedBox(width: 8),
+                            _buildCameraPresetButton("🔄 RESET", () => _setCameraPreset(0.06, 0.0, 1.0), _cameraPitch == 0.06),
                           ],
                         ),
-                        child: Stack(
-                          children: [
-                            // Inner Felt / Suede Tray
-                            Positioned.fill(
-                              child: Container(
-                                margin: EdgeInsets.all(boardDimension * 0.14),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF090D15),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: SivilizeTheme.goldBorder,
-                                    width: 1.5,
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Colors.black87,
-                                      blurRadius: 16,
-                                      spreadRadius: -4,
-                                      offset: Offset(0, 4),
+                      ),
+                    ),
+                  ),
+
+                  // 3. Interactive 3D Perspective Board Container
+                  Center(
+                    child: GestureDetector(
+                      onPanUpdate: (details) {
+                        setState(() {
+                          _cameraYaw = (_cameraYaw + details.delta.dx * 0.003).clamp(-0.25, 0.25);
+                          _cameraPitch = (_cameraPitch - details.delta.dy * 0.003).clamp(0.0, 0.35);
+                        });
+                      },
+                      onScaleUpdate: (details) {
+                        setState(() {
+                          _zoomLevel = (_zoomLevel * details.scale).clamp(0.85, 1.3);
+                        });
+                      },
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0008) // Smooth 3D Perspective
+                          ..rotateX(_cameraPitch)
+                          ..rotateZ(_cameraYaw)
+                          ..scale(_zoomLevel),
+                        child: Container(
+                          width: boardDimension,
+                          height: boardDimension,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0F1523),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: SivilizeTheme.metallicGold,
+                              width: 3.0,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.9),
+                                blurRadius: 36,
+                                spreadRadius: 6,
+                                offset: const Offset(0, 18),
+                              ),
+                              BoxShadow(
+                                color: SivilizeTheme.metallicGold.withOpacity(0.25),
+                                blurRadius: 16,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                          child: Stack(
+                            children: [
+                              // Inner Felt / Suede Board Centerpiece
+                              Positioned.fill(
+                                child: Container(
+                                  margin: EdgeInsets.all(boardDimension * 0.13),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF090D15),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: SivilizeTheme.goldBorder,
+                                      width: 1.5,
                                     ),
-                                  ],
-                                ),
-                                child: Stack(
-                                  children: [
-                                    // Central 3D Landmark / Sovereign Globe Diorama
-                                    Center(
-                                      child: SizedBox(
-                                        width: boardDimension * 0.45,
-                                        height: boardDimension * 0.45,
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(12),
-                                          child: const Opacity(
-                                            opacity: 0.85,
-                                            child: ModelViewer(
-                                              src: 'https://modelviewer.dev/shared-assets/models/Astronaut.glb',
-                                              alt: 'Sivilize Global 3D Model',
-                                              autoRotate: true,
-                                              rotationPerSecond: '12deg',
-                                              cameraControls: false,
-                                              disableZoom: true,
-                                              disablePan: true,
-                                              shadowIntensity: 0.8,
-                                              backgroundColor: Colors.transparent,
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Colors.black87,
+                                        blurRadius: 16,
+                                        spreadRadius: -4,
+                                        offset: Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Center(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(16.0),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          // Sivilize Sovereign Crown Center Seal
+                                          Container(
+                                            width: 64,
+                                            height: 64,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              gradient: SivilizeTheme.goldGradient,
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: SivilizeTheme.metallicGold.withOpacity(0.4),
+                                                  blurRadius: 20,
+                                                  spreadRadius: 2,
+                                                ),
+                                              ],
+                                            ),
+                                            child: const Center(
+                                              child: Icon(
+                                                Icons.shield_rounded,
+                                                color: SivilizeTheme.obsidian,
+                                                size: 34,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                      ),
-                                    ),
+                                          const SizedBox(height: 12),
+                                          Text(
+                                            "SIVILIZE DOMINION",
+                                            style: SivilizeTheme.headerDisplay.copyWith(
+                                              fontSize: 14,
+                                              letterSpacing: 3.0,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          const Text(
+                                            "GLOBAL PROPERTY STRATEGY ARENA",
+                                            style: TextStyle(
+                                              color: SivilizeTheme.champagneGold,
+                                              fontSize: 8,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: 1.5,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 16),
 
-                                    // Central Sivilize Sovereign Seal & Active Territory Banner
-                                    Positioned(
-                                      bottom: 16,
-                                      left: 16,
-                                      right: 16,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: SivilizeTheme.charcoal.withOpacity(0.88),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: SivilizeTheme.goldBorder, width: 1),
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Row(
+                                          // Active Territory Focus Card
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                            decoration: BoxDecoration(
+                                              color: SivilizeTheme.charcoal.withOpacity(0.9),
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(color: SivilizeTheme.goldBorder),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Text(currentTile.flag, style: const TextStyle(fontSize: 18)),
                                                 const SizedBox(width: 8),
@@ -209,7 +256,6 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
                                                         color: SivilizeTheme.ivory,
                                                         fontWeight: FontWeight.bold,
                                                         fontSize: 11,
-                                                        letterSpacing: 1.2,
                                                       ),
                                                     ),
                                                     Text(
@@ -221,57 +267,85 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
                                                     ),
                                                   ],
                                                 ),
+                                                if (currentTile.price > 0) ...[
+                                                  const SizedBox(width: 14),
+                                                  Text(
+                                                    '\$${(currentTile.price / 1000).toStringAsFixed(0)}K',
+                                                    style: SivilizeTheme.goldAccentText.copyWith(fontSize: 11),
+                                                  ),
+                                                ],
                                               ],
                                             ),
-                                            if (currentTile.price > 0)
-                                              Text(
-                                                '\$${(currentTile.price / 1000).toStringAsFixed(0)}K',
-                                                style: SivilizeTheme.goldAccentText.copyWith(fontSize: 12),
-                                              ),
-                                          ],
-                                        ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                            ),
 
-                            // 40 3D Perimeter Tiles
-                            ...List.generate(40, (index) {
-                              final tile = kGlobalBoardTiles[index];
-                              final isCurrentPlayerTile = (currentPos == index);
+                              // 40 3D Perimeter Board Tiles
+                              ...List.generate(40, (index) {
+                                final tile = kGlobalBoardTiles[index];
+                                final isCurrentPlayerTile = (currentPos == index);
 
-                              return _build3DBoardTile(
-                                tile: tile,
+                                return _build3DBoardTile(
+                                  tile: tile,
+                                  boardDimension: boardDimension,
+                                  isLanded: isCurrentPlayerTile,
+                                  onTap: () {
+                                    setState(() => _selectedTileIndex = index);
+                                  },
+                                );
+                              }),
+
+                              // ALL 4 SOVEREIGN PAWNS (BIDAK) RENDERED SIMULTANEOUSLY
+                              ..._buildAllPlayerPawns(
+                                allPlayers: allPlayers,
+                                currentTurnUid: currentTurnUid,
                                 boardDimension: boardDimension,
-                                isLanded: isCurrentPlayerTile,
-                                onTap: () {
-                                  setState(() => _selectedTileIndex = index);
-                                },
-                              );
-                            }),
-
-                            // 3D Player Token Miniature
-                            _build3DPlayerToken(
-                              currentPos: currentPos,
-                              boardDimension: boardDimension,
-                              pulseAnimation: _tokenPulseController,
-                            ),
-                          ],
+                                pulseAnimation: _tokenPulseController,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCameraPresetButton(String label, VoidCallback onTap, bool isSelected) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? SivilizeTheme.deepNavy : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? SivilizeTheme.goldBorder : Colors.transparent,
+          ),
         ),
-      );
-    },
-  );
-}
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? SivilizeTheme.champagneGold : SivilizeTheme.mutedSlate,
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.0,
+          ),
+        ),
+      ),
+    );
+  }
 
   /// Builds an individual 3D physical tile around the perimeter of the board
   Widget _build3DBoardTile({
@@ -282,41 +356,29 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
   }) {
     final offset = getTileBoardOffset(tile.index);
     final tileSize = boardDimension * 0.098;
-
-    // Corner tiles are larger
-    final isCorner = (tile.index % 10 == 0);
-    final width = isCorner ? tileSize * 1.35 : tileSize;
-    final height = isCorner ? tileSize * 1.35 : tileSize;
-
-    // Center alignment mapping
-    final posX = offset.dx * (boardDimension - width);
-    final posY = offset.dy * (boardDimension - height);
+    final posX = offset.dx * (boardDimension - tileSize);
+    final posY = offset.dy * (boardDimension - tileSize);
 
     return Positioned(
       left: posX,
       top: posY,
-      width: width,
-      height: height,
+      width: tileSize,
+      height: tileSize,
       child: GestureDetector(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
+        child: Container(
           margin: const EdgeInsets.all(1.0),
           decoration: BoxDecoration(
-            color: isLanded
-                ? SivilizeTheme.metallicGold.withOpacity(0.3)
-                : const Color(0xFF131A29),
-            borderRadius: BorderRadius.circular(isCorner ? 8 : 4),
+            color: isLanded ? SivilizeTheme.deepNavy : const Color(0xFF131A29),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(
-              color: isLanded
-                  ? SivilizeTheme.metallicGold
-                  : (tile.category == 'PROPERTY' ? tile.groupColor.withOpacity(0.6) : SivilizeTheme.darkBorder),
-              width: isLanded ? 2.0 : 1.0,
+              color: isLanded ? SivilizeTheme.metallicGold : SivilizeTheme.darkBorder,
+              width: isLanded ? 2.0 : 0.8,
             ),
             boxShadow: isLanded
                 ? [
                     BoxShadow(
-                      color: SivilizeTheme.metallicGold.withOpacity(0.4),
+                      color: SivilizeTheme.metallicGold.withOpacity(0.5),
                       blurRadius: 10,
                       spreadRadius: 1,
                     )
@@ -326,61 +388,59 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Property Color Accent Stripe
-              if (tile.category == 'PROPERTY')
-                Container(
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: tile.groupColor,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+              // Color Header Strip
+              Container(
+                height: tileSize * 0.22,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: tile.groupColor,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(3),
+                    topRight: Radius.circular(3),
                   ),
-                )
-              else
-                const SizedBox(height: 4),
-
-              // Flag & Tile Info
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        tile.flag,
-                        style: TextStyle(fontSize: isCorner ? 14 : 10),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        tile.name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isLanded ? SivilizeTheme.champagneGold : SivilizeTheme.ivory,
-                          fontWeight: isLanded ? FontWeight.w900 : FontWeight.w600,
-                          fontSize: isCorner ? 8 : 6.5,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                    ],
+                ),
+                child: Center(
+                  child: Text(
+                    tile.flag,
+                    style: TextStyle(fontSize: tileSize * 0.15),
                   ),
                 ),
               ),
 
-              // Price / Category label
+              // Tile Name
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                  child: Center(
+                    child: Text(
+                      tile.name,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: SivilizeTheme.ivory,
+                        fontSize: tileSize * 0.11,
+                        fontWeight: FontWeight.bold,
+                        height: 1.05,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Price Tag
               if (tile.price > 0)
                 Container(
-                  padding: const EdgeInsets.symmetric(vertical: 1.5),
-                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.4),
-                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                   child: Text(
                     '\$${(tile.price / 1000).toStringAsFixed(0)}K',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: SivilizeTheme.champagneGold,
-                      fontSize: 6.5,
+                      fontSize: tileSize * 0.09,
                       fontWeight: FontWeight.bold,
                       fontFamily: 'Courier',
                     ),
@@ -395,60 +455,103 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
     );
   }
 
-  /// 3D Weighted Player Pawn Token
-  Widget _build3DPlayerToken({
-    required int currentPos,
+  /// Builds ALL 4 sovereign player pawns (bidak) with stagger offsets if sharing a tile
+  List<Widget> _buildAllPlayerPawns({
+    required List<Map<String, dynamic>> allPlayers,
+    required String currentTurnUid,
     required double boardDimension,
     required Animation<double> pulseAnimation,
   }) {
-    final offset = getTileBoardOffset(currentPos);
-    final tileSize = boardDimension * 0.098;
-    final posX = offset.dx * (boardDimension - tileSize) + (tileSize * 0.15);
-    final posY = offset.dy * (boardDimension - tileSize) + (tileSize * 0.15);
+    final List<Widget> pawnWidgets = [];
+    final Map<int, List<int>> tileOccupancy = {};
 
-    return AnimatedPositioned(
-      duration: const Duration(milliseconds: 650),
-      curve: Curves.easeInOutCubic,
-      left: posX,
-      top: posY,
-      width: tileSize * 0.7,
-      height: tileSize * 0.7,
-      child: AnimatedBuilder(
-        animation: pulseAnimation,
-        builder: (context, child) {
-          return Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: SivilizeTheme.goldGradient,
-              border: Border.all(color: Colors.white, width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: SivilizeTheme.metallicGold.withOpacity(0.8),
-                  blurRadius: 10 + (pulseAnimation.value * 6),
-                  spreadRadius: 2 + (pulseAnimation.value * 2),
-                ),
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.9),
-                  blurRadius: 8,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+    // Group player indices by their board tile position
+    for (int i = 0; i < allPlayers.length; i++) {
+      final pos = (allPlayers[i]['position'] as num?)?.toInt() ?? 0;
+      tileOccupancy.putIfAbsent(pos % 40, () => []).add(i);
+    }
+
+    final tileSize = boardDimension * 0.098;
+
+    for (var entry in tileOccupancy.entries) {
+      final tilePos = entry.key;
+      final playerIndices = entry.value;
+      final baseOffset = getTileBoardOffset(tilePos);
+      final tileBaseX = baseOffset.dx * (boardDimension - tileSize);
+      final tileBaseY = baseOffset.dy * (boardDimension - tileSize);
+
+      for (int slot = 0; slot < playerIndices.length; slot++) {
+        final playerIdx = playerIndices[slot];
+        final player = allPlayers[playerIdx];
+        final uid = player['uid'] as String? ?? '';
+        final isTurn = uid == currentTurnUid;
+        final flag = player['flag'] as String? ?? '🇮🇩';
+
+        // 2x2 Sub-tile Grid Stagger Offsets
+        double subX = (slot % 2 == 0) ? (tileSize * 0.08) : (tileSize * 0.52);
+        double subY = (slot < 2) ? (tileSize * 0.08) : (tileSize * 0.52);
+
+        // Custom theme color per player
+        final Color pawnColor = (playerIdx == 0)
+            ? SivilizeTheme.metallicGold
+            : (playerIdx == 1)
+                ? const Color(0xFFEC4899)
+                : (playerIdx == 2)
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFF3B82F6);
+
+        pawnWidgets.add(
+          AnimatedPositioned(
+            key: ValueKey('pawn_$uid'),
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeInOutCubic,
+            left: tileBaseX + subX,
+            top: tileBaseY + subY,
+            width: tileSize * 0.42,
+            height: tileSize * 0.42,
+            child: AnimatedBuilder(
+              animation: pulseAnimation,
+              builder: (context, child) {
+                return Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: SivilizeTheme.obsidian,
+                    border: Border.all(
+                      color: isTurn ? Colors.white : pawnColor,
+                      width: isTurn ? 2.0 : 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: pawnColor.withOpacity(isTurn ? 0.9 : 0.4),
+                        blurRadius: isTurn ? 8 + (pulseAnimation.value * 6) : 4,
+                        spreadRadius: isTurn ? 1 + (pulseAnimation.value * 2) : 0,
+                      ),
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.9),
+                        blurRadius: 6,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Text(
+                      flag,
+                      style: TextStyle(fontSize: tileSize * 0.2),
+                    ),
+                  ),
+                );
+              },
             ),
-            child: const Center(
-              child: Icon(
-                Icons.account_balance,
-                color: SivilizeTheme.obsidian,
-                size: 14,
-              ),
-            ),
-          );
-        },
-      ),
-    );
+          ),
+        );
+      }
+    }
+
+    return pawnWidgets;
   }
 }
 
-/// Custom Painter for PBR Walnut & Obsidian Tabletop Grain with Micro-Speculars
+/// Custom Painter for PBR Walnut & Obsidian Tabletop Grain
 class _TabletopTexturePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -456,7 +559,6 @@ class _TabletopTexturePainter extends CustomPainter {
       ..color = const Color(0xFF1E2638).withOpacity(0.04)
       ..strokeWidth = 1.0;
 
-    // Subtle isometric grid lines on the tabletop
     for (double i = 0; i < size.width; i += 40) {
       canvas.drawLine(Offset(i, 0), Offset(i, size.height), paint);
     }
@@ -464,7 +566,6 @@ class _TabletopTexturePainter extends CustomPainter {
       canvas.drawLine(Offset(0, j), Offset(size.width, j), paint);
     }
 
-    // Radial vignette spotlight
     final vignettePaint = Paint()
       ..shader = RadialGradient(
         center: Alignment.center,
