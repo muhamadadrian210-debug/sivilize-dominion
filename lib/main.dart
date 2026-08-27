@@ -52,7 +52,8 @@ class SivilizeDominionApp extends StatelessWidget {
           '/board': (context) {
              final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
              final matchId = args?['matchId'] as String? ?? 'mock_match_123';
-             return BoardScreen(matchId: matchId);
+             final matchData = args?['matchData'] as Map<String, dynamic>?;
+             return BoardScreen(matchId: matchId, initialData: matchData);
           },
           '/social': (context) => const SocialScreen(),
         },

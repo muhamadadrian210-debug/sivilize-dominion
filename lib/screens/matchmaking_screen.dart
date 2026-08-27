@@ -148,37 +148,65 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with SingleTicker
       };
     }
 
+    final matchPayload = {
+      'matchId': matchId,
+      'createdAt': DateTime.now().toIso8601String(),
+      'status': 'ACTIVE',
+      'currentTurnUid': myUid,
+      'turnPhase': 'ROLL',
+      'players': playersMap,
+      'turnOrder': _assembledRoster.map((r) => r['uid'] as String).toList(),
+      'turnIndex': 0,
+      'round': 1,
+    };
+
+    // Non-blocking Firestore save
     try {
-      await FirebaseFirestore.instance.collection('matches').doc(matchId).set({
-        'matchId': matchId,
+      FirebaseFirestore.instance.collection('matches').doc(matchId).set({
+        ...matchPayload,
         'createdAt': FieldValue.serverTimestamp(),
-        'status': 'ACTIVE',
-        'currentTurnUid': myUid,
-        'turnPhase': 'ROLL',
-        'players': playersMap,
-        'turnOrder': _assembledRoster.map((r) => r['uid'] as String).toList(),
-        'turnIndex': 0,
-        'round': 1,
+      }).catchError((e) {
+        debugPrint("Firestore write note: $e");
       });
     } catch (e) {
-      debugPrint("Offline match fallback: $e");
+      debugPrint("Offline mode note: $e");
     }
 
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      setState(() {
-        if (_countdown > 1) {
-          _countdown--;
-        } else {
-          timer.cancel();
-          Navigator.pushReplacementNamed(context, '/board', arguments: {'matchId': matchId});
-        }
-      });
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_countdown > 1) {
+        setState(() => _countdown--);
+      } else {
+        timer.cancel();
+        _launchBoard(matchId, matchPayload);
+      }
     });
+  }
+
+  void _launchBoard(String matchId, Map<String, dynamic> payload) {
+    _countdownTimer?.cancel();
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(
+      context,
+      '/board',
+      arguments: {'matchId': matchId, 'matchData': payload},
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final matchId = 'match_${DateTime.now().millisecondsSinceEpoch}';
+    final Map<String, dynamic> matchPayload = {
+      'matchId': matchId,
+      'status': 'ACTIVE',
+      'currentTurnUid': _assembledRoster.isNotEmpty ? _assembledRoster.first['uid'] : 'unknown',
+      'turnPhase': 'ROLL',
+      'round': 1,
+    };
+
     return Scaffold(
       backgroundColor: SivilizeTheme.obsidian,
       body: LivingWorldBackground(
@@ -223,37 +251,49 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with SingleTicker
                         ),
                       ],
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: SivilizeTheme.charcoal.withOpacity(0.9),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: _isMatchLocked ? SivilizeTheme.emeraldYield : SivilizeTheme.goldBorder,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
+                    Row(
+                      children: [
+                        if (_isMatchLocked)
+                          ElevatedButton.icon(
+                            style: SivilizeTheme.primaryGoldButton().copyWith(
+                              padding: MaterialStateProperty.all(const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+                            ),
+                            icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                            label: Text("ENTER 3D BOARD ($_countdown)"),
+                            onPressed: () => _launchBoard(matchId, matchPayload),
+                          )
+                        else
                           Container(
-                            width: 8,
-                            height: 8,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                             decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: _isMatchLocked ? SivilizeTheme.emeraldYield : SivilizeTheme.metallicGold,
+                              color: SivilizeTheme.charcoal.withOpacity(0.9),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: SivilizeTheme.goldBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: SivilizeTheme.metallicGold,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  "RADAR ACTIVE (12ms)",
+                                  style: TextStyle(
+                                    color: SivilizeTheme.champagneGold,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _isMatchLocked ? "MATCH LOCKED IN ($_countdown)" : "RADAR ACTIVE (12ms)",
-                            style: TextStyle(
-                              color: _isMatchLocked ? SivilizeTheme.emeraldYield : SivilizeTheme.champagneGold,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
                   ],
                 ),

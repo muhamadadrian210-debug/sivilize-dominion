@@ -6,24 +6,38 @@ class MatchStateProvider extends ChangeNotifier {
   final String currentUid;
   
   Map<String, dynamic> _matchData = {};
-  bool _isLoading = true;
+  bool _isLoading = false;
 
-  MatchStateProvider({required this.matchId, required this.currentUid}) {
+  MatchStateProvider({
+    required this.matchId,
+    required this.currentUid,
+    Map<String, dynamic>? initialData,
+  }) {
+    if (initialData != null) {
+      _matchData = initialData;
+      _isLoading = false;
+    }
     _listenToMatch();
   }
 
   void _listenToMatch() {
-    FirebaseFirestore.instance
-        .collection('matches')
-        .doc(matchId)
-        .snapshots()
-        .listen((snapshot) {
-      if (snapshot.exists && snapshot.data() != null) {
-        _matchData = snapshot.data()!;
-        _isLoading = false;
-        notifyListeners();
-      }
-    });
+    try {
+      FirebaseFirestore.instance
+          .collection('matches')
+          .doc(matchId)
+          .snapshots()
+          .listen((snapshot) {
+        if (snapshot.exists && snapshot.data() != null) {
+          _matchData = snapshot.data()!;
+          _isLoading = false;
+          notifyListeners();
+        }
+      }, onError: (e) {
+        debugPrint("Firestore match listener info: $e");
+      });
+    } catch (e) {
+      debugPrint("Offline mode: $e");
+    }
   }
 
   bool get isLoading => _isLoading;

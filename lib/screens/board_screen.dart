@@ -15,14 +15,19 @@ import '../theme/sivilize_theme.dart';
 
 class BoardScreen extends StatelessWidget {
   final String matchId;
-  const BoardScreen({Key? key, required this.matchId}) : super(key: key);
+  final Map<String, dynamic>? initialData;
+  const BoardScreen({Key? key, required this.matchId, this.initialData}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     final currentUid = FirebaseAuth.instance.currentUser?.uid ?? 'unknown_uid';
     
     return ChangeNotifierProvider(
-      create: (_) => MatchStateProvider(matchId: matchId, currentUid: currentUid),
+      create: (_) => MatchStateProvider(
+        matchId: matchId,
+        currentUid: currentUid,
+        initialData: initialData,
+      ),
       child: const _BoardScreenContent(),
     );
   }
