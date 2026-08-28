@@ -209,11 +209,18 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with SingleTicker
 
     return Scaffold(
       backgroundColor: SivilizeTheme.obsidian,
-      body: LivingWorldBackground(
-        timeOfDay: TimeOfDayPreset.sunset,
-        biome: RegionalBiome.globalArena,
-        child: SafeArea(
-          child: Padding(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // AAA Holographic Background
+          Image.asset(
+            'assets/images/aaa_matchmaking_loading.jpg',
+            fit: BoxFit.cover,
+            color: Colors.black.withOpacity(0.3),
+            colorBlendMode: BlendMode.darken,
+          ),
+          SafeArea(
+            child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
             child: Column(
               children: [
@@ -613,7 +620,8 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> with SingleTicker
               ],
             ),
           ),
-        ),
+          ), // Closes SafeArea
+        ],
       ),
     );
   }

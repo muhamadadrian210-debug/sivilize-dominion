@@ -3,6 +3,8 @@ import 'package:cloud_functions/cloud_functions.dart';
 class GameService {
   final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
+  static int _mockPos = 0;
+
   Future<Map<String, dynamic>> rollDice(String matchId) async {
     try {
       final HttpsCallable callable = _functions.httpsCallable('rollDice');
@@ -10,15 +12,50 @@ class GameService {
 
       return Map<String, dynamic>.from(result.data);
     } catch (e) {
-      print('Error calling rollDice: $e');
+      print('Error calling rollDice, using offline mock: $e');
+      
+      final int die1 = 1 + (DateTime.now().millisecondsSinceEpoch % 6);
+      final int die2 = 1 + ((DateTime.now().millisecondsSinceEpoch ~/ 2) % 6);
+      final int total = die1 + die2;
+      
+      _mockPos = (_mockPos + total) % 40;
+      
+      // Simulate real encounter types based on position
+      String encounterType = 'UNOWNED_PROPERTY';
+      String name = 'Sovereign Territory';
+      int price = 100000;
+      
+      if (_mockPos == 7 || _mockPos == 22 || _mockPos == 36) {
+        encounterType = 'CHANCE';
+        name = 'Geopolitical Chance';
+      } else if (_mockPos == 2 || _mockPos == 17 || _mockPos == 33) {
+        encounterType = 'TREASURY';
+        name = 'Community Treasury';
+      } else if (_mockPos % 10 == 0) {
+        encounterType = 'CORNER_TRANSIT';
+        name = 'Sovereign Checkpoint';
+      } else {
+        name = 'Mock Territory $_mockPos';
+        price = 150000 + (_mockPos * 5000);
+        // Make every even-numbered territory owned by AI to demonstrate the Governor
+        if (_mockPos % 2 == 0) {
+          encounterType = 'PAY_RENT';
+        }
+      }
+      
       return {
-        'die1': 3,
-        'die2': 4,
-        'total': 7,
-        'isDouble': false,
-        'newPosition': 7,
-        'encounterType': 'UNOWNED_PROPERTY',
-        'tileData': {'name': 'Mock Location', 'price': 100},
+        'die1': die1,
+        'die2': die2,
+        'total': total,
+        'isDouble': die1 == die2,
+        'newPosition': _mockPos,
+        'encounterType': encounterType,
+        'tileData': {
+          'name': name,
+          'country': 'International',
+          'price': price,
+          'rent': price ~/ 10,
+        },
       };
     }
   }
@@ -125,7 +162,12 @@ class GameService {
       });
       return Map<String, dynamic>.from(result.data);
     } catch (e) {
-      return {'success': false, 'error': e.toString()};
+      final amount = 50000;
+      return {
+        'success': true, 
+        'amountEffect': amount, 
+        'cardText': 'Bank error in your favor!'
+      };
     }
   }
 

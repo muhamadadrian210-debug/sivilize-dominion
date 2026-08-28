@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../models/player_state.dart';
 import '../services/game_service.dart';
 import '../theme/sivilize_theme.dart';
+import 'ai_governor_ui.dart';
 
 /// Premium AAA Location Encounter UI with dramatic animations,
 /// territory-specific visuals, and cinematic property interactions.
@@ -159,6 +160,15 @@ class _LocationEncounterUIState extends State<LocationEncounterUI>
                                         usdValue: "1.00 USD",
                                         localValue: "$exchangeRate $currency",
                                         isSecondary: true,
+                                      ),
+                                      const SizedBox(height: 20),
+                                    ],
+
+                                    if (state.encounterType == "PAY_RENT") ...[
+                                      AiGovernorUI(
+                                        aiName: "Reza Fahrezi",
+                                        location: "Kelurahan Senayan",
+                                        message: "Pelanggaran teritorial! Anda telah mendarat di wilayah berdaulat saya. Silakan bayar pajak yurisdiksi sebesar \$$rentUsd, atau hadapi konsekuensi hukum.",
                                       ),
                                       const SizedBox(height: 20),
                                     ],
@@ -463,7 +473,7 @@ class _LocationEncounterUIState extends State<LocationEncounterUI>
       ]);
     }
 
-    if (state.encounterType == "CHANCE_CARD") {
+    if (state.encounterType == "CHANCE") {
       buttons.add(
         SizedBox(
           width: double.infinity,
@@ -499,6 +509,56 @@ class _LocationEncounterUIState extends State<LocationEncounterUI>
               }
               state.resolveEncounter();
             },
+          ),
+        ),
+      );
+    }
+    if (state.encounterType == "TREASURY") {
+      buttons.add(
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: SivilizeTheme.deepNavy,
+              foregroundColor: SivilizeTheme.champagneGold,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              elevation: 8,
+              shadowColor: SivilizeTheme.deepNavy.withOpacity(0.5),
+            ),
+            icon: const Icon(Icons.account_balance_rounded, size: 20),
+            label: const Text(
+              "🏛️ COLLECT COMMUNITY DIVIDENDS",
+              style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.0),
+            ),
+            onPressed: () async {
+              final gameService = GameService();
+              final res = await gameService.drawChanceCard(widget.matchId);
+              if (res['success'] == true && mounted) {
+                final amount = res['amountEffect'] as int;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text("Dividend Paid (+\$$amount)"),
+                    backgroundColor: SivilizeTheme.emeraldYield,
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
+              state.resolveEncounter();
+            },
+          ),
+        ),
+      );
+    }
+
+    if (state.encounterType == "CORNER_TRANSIT") {
+       buttons.add(
+        SizedBox(
+          width: double.infinity,
+          child: TextButton(
+            style: TextButton.styleFrom(foregroundColor: SivilizeTheme.ivory),
+            onPressed: () => state.resolveEncounter(),
+            child: const Text("PROCEED", style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ),
       );
@@ -621,7 +681,7 @@ class _LocationEncounterUIState extends State<LocationEncounterUI>
             const Color(0xFF0A1520),
           ],
         );
-      case "CHANCE_CARD":
+      case "CHANCE":
         return _EncounterConfig(
           statusLabel: "GEOPOLITICAL MANDATE",
           subtitle: "Strategic Event — Fate Awaits",
@@ -632,6 +692,34 @@ class _LocationEncounterUIState extends State<LocationEncounterUI>
           headerGradient: [
             const Color(0xFF1A1500),
             const Color(0xFF2A2200),
+            const Color(0xFF0F172A),
+          ],
+        );
+      case "TREASURY":
+        return _EncounterConfig(
+          statusLabel: "COMMUNITY TREASURY",
+          subtitle: "Sovereign Public Funds",
+          icon: Icons.account_balance_rounded,
+          landmarkIcon: Icons.museum_rounded,
+          borderColor: SivilizeTheme.champagneGold,
+          glowColor: SivilizeTheme.champagneGold,
+          headerGradient: [
+            const Color(0xFF0A102A),
+            const Color(0xFF15204A),
+            const Color(0xFF0F172A),
+          ],
+        );
+      case "CORNER_TRANSIT":
+        return _EncounterConfig(
+          statusLabel: "SOVEREIGN CHECKPOINT",
+          subtitle: "Transit Zone",
+          icon: Icons.shield_rounded,
+          landmarkIcon: Icons.local_police_rounded,
+          borderColor: SivilizeTheme.mutedSlate,
+          glowColor: SivilizeTheme.mutedSlate,
+          headerGradient: [
+            const Color(0xFF000000),
+            const Color(0xFF1A1A1A),
             const Color(0xFF0F172A),
           ],
         );

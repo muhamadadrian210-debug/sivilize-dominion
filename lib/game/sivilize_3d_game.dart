@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
+import 'package:model_viewer_plus/model_viewer_plus.dart';
 import '../models/player_state.dart';
 import '../models/match_state_provider.dart';
 import '../theme/sivilize_theme.dart';
@@ -190,27 +190,19 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
                                       child: Column(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
-                                          // Sivilize Sovereign Crown Center Seal
-                                          Container(
-                                            width: 64,
-                                            height: 64,
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              gradient: SivilizeTheme.goldGradient,
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: SivilizeTheme.metallicGold.withOpacity(0.4),
-                                                  blurRadius: 20,
-                                                  spreadRadius: 2,
-                                                ),
-                                              ],
-                                            ),
-                                            child: const Center(
-                                              child: Icon(
-                                                Icons.shield_rounded,
-                                                color: SivilizeTheme.obsidian,
-                                                size: 34,
-                                              ),
+                                          // Sivilize Sovereign Crown Center Seal (True 3D)
+                                          SizedBox(
+                                            width: 120,
+                                            height: 120,
+                                            child: const ModelViewer(
+                                              src: 'https://modelviewer.dev/shared-assets/models/Earthcloud.glb',
+                                              alt: 'Sivilize Global 3D Globe',
+                                              autoRotate: true,
+                                              rotationPerSecond: '15deg',
+                                              cameraControls: false,
+                                              disableZoom: true,
+                                              disablePan: true,
+                                              backgroundColor: Colors.transparent,
                                             ),
                                           ),
                                           const SizedBox(height: 12),
@@ -305,6 +297,7 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
                                 currentTurnUid: currentTurnUid,
                                 boardDimension: boardDimension,
                                 pulseAnimation: _tokenPulseController,
+                                localPlayerState: playerState,
                               ),
                             ],
                           ),
@@ -461,12 +454,19 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
     required String currentTurnUid,
     required double boardDimension,
     required Animation<double> pulseAnimation,
+    required PlayerState localPlayerState,
   }) {
     final List<Widget> pawnWidgets = [];
     final Map<int, List<int>> tileOccupancy = {};
 
     for (int i = 0; i < allPlayers.length; i++) {
-      final pos = (allPlayers[i]['position'] as num?)?.toInt() ?? 0;
+      int pos = (allPlayers[i]['position'] as num?)?.toInt() ?? 0;
+      final uid = allPlayers[i]['uid'] as String?;
+      
+      // Sync local player pawn with immediate UI state (fix pawn not moving)
+      if (uid != null && uid == Provider.of<MatchStateProvider>(context, listen: false).currentUid) {
+         pos = localPlayerState.position;
+      }
       tileOccupancy.putIfAbsent(pos % 40, () => []).add(i);
     }
 
@@ -543,14 +543,19 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
                         ),
                       ),
                     ),
-                    // Classic pawn shape
-                    CustomPaint(
-                      size: Size(pawnW, pawnH),
-                      painter: _ClassicPawnPainter(
-                        baseColor: pawnColor,
-                        highlightColor: pawnHighlight,
-                        isActive: isTurn,
-                        glowIntensity: isTurn ? pulseAnimation.value : 0.0,
+                    // True 3D Astronaut GLB Model as Pawn
+                    SizedBox(
+                      width: pawnW * 1.5,
+                      height: pawnH * 1.5,
+                      child: const ModelViewer(
+                        src: 'https://modelviewer.dev/shared-assets/models/Astronaut.glb',
+                        alt: '3D Pawn',
+                        autoRotate: true,
+                        rotationPerSecond: '30deg',
+                        cameraControls: false,
+                        disableZoom: true,
+                        disablePan: true,
+                        backgroundColor: Colors.transparent,
                       ),
                     ),
                     // Flag badge
