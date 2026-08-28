@@ -1,16 +1,26 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:cloud_functions/cloud_functions.dart';
 
 class GameService {
   final FirebaseFunctions _functions = FirebaseFunctions.instance;
-
+  
   static int _mockPos = 0;
 
   Future<Map<String, dynamic>> rollDice(String matchId) async {
     try {
-      final HttpsCallable callable = _functions.httpsCallable('rollDice');
-      final result = await callable.call(<String, dynamic>{'matchId': matchId});
-
-      return Map<String, dynamic>.from(result.data);
+      final response = await http.post(
+        Uri.parse('/api/rollDice'), // Relative URL because it's hosted on the same domain
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'matchId': matchId, 'uid': 'player_demo_uid'}), // In production we should pass FirebaseAuth.instance.currentUser?.uid
+      );
+      
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return Map<String, dynamic>.from(data['data']);
+      } else {
+        throw Exception('Failed to roll dice: \${response.body}');
+      }
     } catch (e) {
       print('Error calling rollDice, using offline mock: $e');
       

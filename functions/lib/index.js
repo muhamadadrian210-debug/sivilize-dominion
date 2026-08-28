@@ -1,11 +1,11 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.addFriend = exports.passAuction = exports.placeBid = exports.initiateAuction = exports.findMatch = exports.recordMatchResult = exports.drawChanceCard = exports.acceptTrade = exports.offerTrade = exports.requestLoan = exports.upgradeProperty = exports.payRent = exports.buyProperty = exports.rollDice = void 0;
+exports.endTurn = exports.addFriend = exports.passAuction = exports.placeBid = exports.initiateAuction = exports.recordMatchResult = exports.drawChanceCard = exports.acceptTrade = exports.offerTrade = exports.requestLoan = exports.upgradeProperty = exports.payRent = exports.buyProperty = exports.playBotTurn = exports.findMatch = exports.rollDice = void 0;
 const admin = require("firebase-admin");
 const https_1 = require("firebase-functions/v2/https");
 admin.initializeApp();
 const db = admin.firestore();
-// Constant for initial money
+// Constant for initial money (Single Global Currency: USD)
 const INITIAL_CASH = 1500;
 exports.rollDice = (0, https_1.onCall)(async (request) => {
     var _a, _b, _c;
@@ -49,7 +49,7 @@ exports.rollDice = (0, https_1.onCall)(async (request) => {
     }, { merge: true });
     // Fetch tile data to send back to client
     const tileSnap = await db.collection("board_tiles").doc(newPosition.toString()).get();
-    const tileData = tileSnap.exists ? tileSnap.data() : null;
+    let tileData = tileSnap.exists ? tileSnap.data() : null;
     const boardState = (matchData === null || matchData === void 0 ? void 0 : matchData.board) || {};
     const tileState = boardState[newPosition.toString()];
     let encounterType = "NONE";
@@ -67,16 +67,146 @@ exports.rollDice = (0, https_1.onCall)(async (request) => {
             encounterType = "OWNED_PROPERTY";
         }
     }
-    return {
-        die1,
-        die2,
-        total,
-        isDouble,
-        newPosition,
-        tileData,
-        tileState,
-        encounterType
+    // Create encounter payload
+    const payload = {
+        position: newPosition,
+        tileData: tileData,
+        tileState: tileState,
     };
+    return { success: true, encounterType, encounter: payload };
+});
+const BOT_NAMES = [
+    "Kevin", "Reyhan", "Nadin", "Aurel", "Rangga", "Dinda", "Farel", "Tiara",
+    "Michael", "Sarah", "David", "Jessica", "Kenji", "Sakura", "Hiroshi", "Yuki",
+    "Hans", "Anna", "Felix", "Clara"
+];
+exports.findMatch = (0, https_1.onCall)(async (request) => {
+    var _a, _b, _c;
+    const uid = (_a = request.auth) === null || _a === void 0 ? void 0 : _a.uid;
+    if (!uid)
+        throw new https_1.HttpsError('unauthenticated', 'User must be logged in.');
+    const queueRef = db.collection('matchmaking_queue');
+    const queueSnap = await queueRef.where('status', '==', 'WAITING').limit(1).get();
+    if (queueSnap.empty) {
+        // Join queue
+        const newQueueDoc = queueRef.doc(uid);
+        await newQueueDoc.set({
+            uid: uid,
+            status: 'WAITING',
+            timestamp: admin.firestore.FieldValue.serverTimestamp()
+        });
+        // Quick poll check for this simplified prototype
+        await new Promise(r => setTimeout(r, 4000)); // Wait 4 seconds
+        const checkSnap = await newQueueDoc.get();
+        if (checkSnap.exists && ((_b = checkSnap.data()) === null || _b === void 0 ? void 0 : _b.status) === 'MATCHED') {
+            return { status: "MATCH_FOUND", matchId: (_c = checkSnap.data()) === null || _c === void 0 ? void 0 : _c.matchId };
+        }
+        // Bot Fallback if no human found after 4 seconds
+        const botUid = "bot_ai_master";
+        const botName = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+        const matchId = `match_${uid}_${botUid}_${Date.now()}`;
+        const newMatchRef = db.collection('matches').doc(matchId);
+        await db.runTransaction(async (t) => {
+            t.delete(newQueueDoc); // Remove from queue
+            t.set(newMatchRef, {
+                matchId: matchId,
+                players: [uid, botUid],
+                currentTurnUid: uid,
+                status: "ACTIVE",
+                board: {},
+                [uid]: { cash: INITIAL_CASH, position: 0 },
+                [botUid]: { cash: INITIAL_CASH, position: 0, isBot: true, botName: botName },
+                lastAction: `Match started against ${botName}`
+            });
+        });
+        return { status: "MATCH_FOUND", matchId: matchId };
+    }
+    else {
+        const opponentDoc = queueSnap.docs[0];
+        const opponentUid = opponentDoc.data().uid;
+        if (opponentUid === uid) {
+            return { status: "WAITING_IN_QUEUE" }; // Already in queue
+        }
+        // Match found, create match document
+        const matchId = `match_${opponentUid}_${uid}_${Date.now()}`;
+        const newMatchRef = db.collection('matches').doc(matchId);
+        await db.runTransaction(async (t) => {
+            // Mark opponent as matched
+            t.update(opponentDoc.ref, { status: 'MATCHED', matchId: matchId });
+            // Initialize match
+            t.set(newMatchRef, {
+                matchId: matchId,
+                players: [opponentUid, uid],
+                currentTurnUid: opponentUid,
+                status: "ACTIVE",
+                board: {},
+                [opponentUid]: { cash: INITIAL_CASH, position: 0 },
+                [uid]: { cash: INITIAL_CASH, position: 0 },
+                lastAction: "Match started"
+            });
+        });
+        return { status: "MATCH_FOUND", matchId: matchId };
+    }
+});
+// AI BOT ENGINE
+exports.playBotTurn = (0, https_1.onCall)(async (request) => {
+    var _a, _b, _c, _d;
+    const { matchId } = request.data;
+    if (!matchId)
+        throw new https_1.HttpsError('invalid-argument', 'Missing matchId');
+    const matchRef = db.collection('matches').doc(matchId);
+    const matchSnap = await matchRef.get();
+    if (!matchSnap.exists)
+        throw new https_1.HttpsError('not-found', 'Match not found');
+    const matchData = matchSnap.data();
+    const currentTurnUid = matchData.currentTurnUid;
+    if (currentTurnUid !== "bot_ai_master") {
+        return { success: false, error: "Not bot turn" };
+    }
+    // 1. Roll Dice
+    const die1 = Math.floor(Math.random() * 6) + 1;
+    const die2 = Math.floor(Math.random() * 6) + 1;
+    const total = die1 + die2;
+    const currentPos = ((_a = matchData[currentTurnUid]) === null || _a === void 0 ? void 0 : _a.position) || 0;
+    let newPosition = (currentPos + total) % 40;
+    let newCash = ((_b = matchData[currentTurnUid]) === null || _b === void 0 ? void 0 : _b.cash) || 0;
+    const botName = ((_c = matchData[currentTurnUid]) === null || _c === void 0 ? void 0 : _c.botName) || "Alexander";
+    let actionLog = `${botName} sedang berpikir...\n${botName} memutar dadu dan mendapat angka ${total}.`;
+    // Fetch tile data
+    const tileSnap = await db.collection("board_tiles").doc(newPosition.toString()).get();
+    let tileData = tileSnap.exists ? tileSnap.data() : null;
+    const boardState = matchData.board || {};
+    const tileState = boardState[newPosition.toString()];
+    // 2. Bot Action Logic
+    if (tileData && tileData.type === "PROPERTY") {
+        if (!tileState || !tileState.owner) {
+            // Buy property if affordable
+            if (newCash >= tileData.price) {
+                newCash -= tileData.price;
+                boardState[newPosition.toString()] = { owner: currentTurnUid, level: 1 };
+                actionLog += `\n${botName} melihat potensi di ${tileData.name} dan langsung membelinya seharga $${tileData.price}!`;
+            }
+            else {
+                actionLog += `\n${botName} ingin membeli ${tileData.name} tapi uangnya tidak cukup.`;
+            }
+        }
+        else if (tileState.owner !== currentTurnUid) {
+            // Pay rent
+            const rentAmount = tileData.rent * (tileState.level || 1);
+            newCash -= rentAmount;
+            const ownerCash = ((_d = matchData[tileState.owner]) === null || _d === void 0 ? void 0 : _d.cash) || 0;
+            matchData[tileState.owner] = Object.assign(Object.assign({}, matchData[tileState.owner]), { cash: ownerCash + rentAmount });
+            actionLog += `\n${botName} menggerutu karena harus membayar sewa $${rentAmount} ke Anda.`;
+        }
+    }
+    else if ((tileData === null || tileData === void 0 ? void 0 : tileData.type) === "CHANCE_CARD") {
+        actionLog += `\n${botName} mengambil Chance Card misterius.`;
+    }
+    // 3. End Turn
+    const players = matchData.players;
+    const nextTurnUid = players.find(id => id !== currentTurnUid);
+    await matchRef.update(Object.assign({ [`${currentTurnUid}.position`]: newPosition, [`${currentTurnUid}.cash`]: newCash, board: boardState, currentTurnUid: nextTurnUid, lastAction: actionLog }, (tileState && tileState.owner && tileState.owner !== currentTurnUid ? { [`${tileState.owner}.cash`]: matchData[tileState.owner].cash } : {})));
+    return { success: true, action: actionLog };
 });
 exports.buyProperty = (0, https_1.onCall)(async (request) => {
     var _a, _b, _c, _d;
@@ -427,62 +557,6 @@ exports.recordMatchResult = (0, https_1.onCall)(async (request) => {
     }, { merge: true });
     return { success: true, newMmr, mmrChange, tier, winRate };
 });
-exports.findMatch = (0, https_1.onCall)(async (request) => {
-    var _a;
-    const uid = (_a = request.auth) === null || _a === void 0 ? void 0 : _a.uid;
-    if (!uid)
-        throw new https_1.HttpsError("unauthenticated", "User must be logged in.");
-    const queueRef = db.collection("matchmaking_queue").doc("global_queue");
-    return await db.runTransaction(async (transaction) => {
-        var _a;
-        const queueDoc = await transaction.get(queueRef);
-        let waitingPlayers = [];
-        if (queueDoc.exists) {
-            waitingPlayers = ((_a = queueDoc.data()) === null || _a === void 0 ? void 0 : _a.players) || [];
-        }
-        if (waitingPlayers.includes(uid)) {
-            return { status: "WAITING" };
-        }
-        if (waitingPlayers.length > 0) {
-            // Found an opponent
-            const opponentId = waitingPlayers[0];
-            const newMatchRef = db.collection("matches").doc();
-            // Initialize match with two players
-            transaction.set(newMatchRef, {
-                status: "ACTIVE",
-                createdAt: new Date().toISOString(),
-                currentTurnUid: uid,
-                turnPhase: "ROLL",
-                currentAuction: null,
-                players: {
-                    [uid]: { position: 0, cash: INITIAL_CASH, properties: [] },
-                    [opponentId]: { position: 0, cash: INITIAL_CASH, properties: [] }
-                },
-                board: {}
-            });
-            // Remove opponent from queue
-            transaction.set(queueRef, { players: waitingPlayers.slice(1) });
-            // Signal both users with the new matchId via a separate signaling mechanism or let the client listen
-            // For this prototype, we return the matchId to the current user. 
-            // The opponent is assumed to be listening to their matchmaking document.
-            // We will write the matchId to both user's active_match document
-            const userMatchRef1 = db.collection("active_matches").doc(uid);
-            const userMatchRef2 = db.collection("active_matches").doc(opponentId);
-            transaction.set(userMatchRef1, { matchId: newMatchRef.id, status: "FOUND" });
-            transaction.set(userMatchRef2, { matchId: newMatchRef.id, status: "FOUND" });
-            return { status: "MATCH_FOUND", matchId: newMatchRef.id };
-        }
-        else {
-            // Add self to queue
-            waitingPlayers.push(uid);
-            transaction.set(queueRef, { players: waitingPlayers });
-            // Clear previous active match if any
-            const userMatchRef = db.collection("active_matches").doc(uid);
-            transaction.set(userMatchRef, { matchId: null, status: "SEARCHING" });
-            return { status: "SEARCHING" };
-        }
-    });
-});
 exports.initiateAuction = (0, https_1.onCall)(async (request) => {
     var _a;
     const uid = (_a = request.auth) === null || _a === void 0 ? void 0 : _a.uid;
@@ -642,5 +716,33 @@ exports.addFriend = (0, https_1.onCall)(async (request) => {
         status: "FRIENDS"
     });
     return { success: true };
+});
+exports.endTurn = (0, https_1.onCall)(async (request) => {
+    var _a;
+    const uid = (_a = request.auth) === null || _a === void 0 ? void 0 : _a.uid;
+    if (!uid)
+        throw new https_1.HttpsError("unauthenticated", "User must be logged in.");
+    const { matchId } = request.data;
+    const matchRef = db.collection("matches").doc(matchId);
+    return await db.runTransaction(async (transaction) => {
+        const matchSnap = await transaction.get(matchRef);
+        if (!matchSnap.exists)
+            throw new https_1.HttpsError("not-found", "Match not found.");
+        const matchData = matchSnap.data();
+        if ((matchData === null || matchData === void 0 ? void 0 : matchData.currentTurnUid) !== uid) {
+            throw new https_1.HttpsError("failed-precondition", "It is not your turn.");
+        }
+        const players = (matchData === null || matchData === void 0 ? void 0 : matchData.players) || {};
+        const playerIds = Object.keys(players);
+        // Find next player
+        const currentIndex = playerIds.indexOf(uid);
+        const nextIndex = (currentIndex + 1) % playerIds.length;
+        const nextTurnUid = playerIds[nextIndex];
+        transaction.set(matchRef, {
+            currentTurnUid: nextTurnUid,
+            turnPhase: "ROLL"
+        }, { merge: true });
+        return { success: true, nextTurnUid };
+    });
 });
 //# sourceMappingURL=index.js.map

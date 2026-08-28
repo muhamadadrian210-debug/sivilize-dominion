@@ -1,0 +1,35 @@
+{
+  "name": "sivilize-dominion",
+  "version": "1.0.0",
+  "description": "A new Flutter project.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "lib": "lib",
+    "test": "test"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muhamadadrian210-debug/sivilize-dominion.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/muhamadadrian210-debug/sivilize-dominion/issues"
+  },
+  "homepage": "https://github.com/muhamadadrian210-debug/sivilize-dominion#readme",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "firebase-admin": "^14.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.4.0",
+    "@vercel/node": "^9.0.1",
+    "typescript": "^7.0.2"
+  }
+}

@@ -42,6 +42,7 @@ dependencies:
   flame: ^1.38.1
   model_viewer_plus: ^1.10.0
   google_sign_in: 6.1.5
+  http: ^1.6.0
 
 dev_dependencies:
   flutter_test:
