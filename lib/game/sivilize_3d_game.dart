@@ -455,7 +455,7 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
     );
   }
 
-  /// Builds ALL 4 sovereign player pawns (bidak) with stagger offsets if sharing a tile
+  /// Builds ALL 4 sovereign player pawns as classic monopoly-style pieces
   List<Widget> _buildAllPlayerPawns({
     required List<Map<String, dynamic>> allPlayers,
     required String currentTurnUid,
@@ -465,7 +465,6 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
     final List<Widget> pawnWidgets = [];
     final Map<int, List<int>> tileOccupancy = {};
 
-    // Group player indices by their board tile position
     for (int i = 0; i < allPlayers.length; i++) {
       final pos = (allPlayers[i]['position'] as num?)?.toInt() ?? 0;
       tileOccupancy.putIfAbsent(pos % 40, () => []).add(i);
@@ -487,11 +486,10 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
         final isTurn = uid == currentTurnUid;
         final flag = player['flag'] as String? ?? '🇮🇩';
 
-        // 2x2 Sub-tile Grid Stagger Offsets
-        double subX = (slot % 2 == 0) ? (tileSize * 0.08) : (tileSize * 0.52);
-        double subY = (slot < 2) ? (tileSize * 0.08) : (tileSize * 0.52);
+        double subX = (slot % 2 == 0) ? (tileSize * 0.06) : (tileSize * 0.52);
+        double subY = (slot < 2) ? (tileSize * 0.06) : (tileSize * 0.50);
 
-        // Custom theme color per player
+        // Metallic color palette per player
         final Color pawnColor = (playerIdx == 0)
             ? SivilizeTheme.metallicGold
             : (playerIdx == 1)
@@ -500,45 +498,68 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
                     ? const Color(0xFF10B981)
                     : const Color(0xFF3B82F6);
 
+        final Color pawnHighlight = (playerIdx == 0)
+            ? const Color(0xFFF3E5AB)
+            : (playerIdx == 1)
+                ? const Color(0xFFF9A8D4)
+                : (playerIdx == 2)
+                    ? const Color(0xFF6EE7B7)
+                    : const Color(0xFF93C5FD);
+
+        final pawnW = tileSize * 0.42;
+        final pawnH = tileSize * 0.50;
+
         pawnWidgets.add(
           AnimatedPositioned(
             key: ValueKey('pawn_$uid'),
             duration: const Duration(milliseconds: 600),
             curve: Curves.easeInOutCubic,
             left: tileBaseX + subX,
-            top: tileBaseY + subY,
-            width: tileSize * 0.42,
-            height: tileSize * 0.42,
+            top: tileBaseY + subY - (pawnH - pawnW) * 0.5,
+            width: pawnW,
+            height: pawnH,
             child: AnimatedBuilder(
               animation: pulseAnimation,
               builder: (context, child) {
-                return Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: SivilizeTheme.obsidian,
-                    border: Border.all(
-                      color: isTurn ? Colors.white : pawnColor,
-                      width: isTurn ? 2.0 : 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: pawnColor.withOpacity(isTurn ? 0.9 : 0.4),
-                        blurRadius: isTurn ? 8 + (pulseAnimation.value * 6) : 4,
-                        spreadRadius: isTurn ? 1 + (pulseAnimation.value * 2) : 0,
+                return Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    // 3D ground shadow
+                    Positioned(
+                      bottom: 0,
+                      child: Container(
+                        width: pawnW * 0.7,
+                        height: pawnW * 0.18,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(pawnW),
+                          boxShadow: [
+                            BoxShadow(
+                              color: pawnColor.withOpacity(isTurn ? 0.6 : 0.2),
+                              blurRadius: isTurn ? 6 + pulseAnimation.value * 4 : 3,
+                              spreadRadius: isTurn ? 1 + pulseAnimation.value : 0,
+                            ),
+                          ],
+                        ),
                       ),
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.9),
-                        blurRadius: 6,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Text(
-                      flag,
-                      style: TextStyle(fontSize: tileSize * 0.2),
                     ),
-                  ),
+                    // Classic pawn shape
+                    CustomPaint(
+                      size: Size(pawnW, pawnH),
+                      painter: _ClassicPawnPainter(
+                        baseColor: pawnColor,
+                        highlightColor: pawnHighlight,
+                        isActive: isTurn,
+                        glowIntensity: isTurn ? pulseAnimation.value : 0.0,
+                      ),
+                    ),
+                    // Flag badge
+                    Positioned(
+                      top: -2,
+                      right: -2,
+                      child: Text(flag, style: TextStyle(fontSize: pawnW * 0.3)),
+                    ),
+                  ],
                 );
               },
             ),
@@ -549,6 +570,96 @@ class _Sivilize3DGameState extends State<Sivilize3DGame> with TickerProviderStat
 
     return pawnWidgets;
   }
+}
+
+/// CustomPainter that draws a classic Monopoly/chess pawn silhouette
+/// with metallic gradient shading and 3D depth
+class _ClassicPawnPainter extends CustomPainter {
+  final Color baseColor;
+  final Color highlightColor;
+  final bool isActive;
+  final double glowIntensity;
+
+  _ClassicPawnPainter({
+    required this.baseColor,
+    required this.highlightColor,
+    required this.isActive,
+    required this.glowIntensity,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final w = size.width;
+    final h = size.height;
+
+    // Base pedestal (wide oval at bottom)
+    final basePath = Path();
+    final baseY = h * 0.88;
+    final baseW = w * 0.45;
+    final baseH = h * 0.06;
+    basePath.addOval(Rect.fromCenter(
+      center: Offset(cx, baseY),
+      width: baseW * 2,
+      height: baseH * 2,
+    ));
+
+    // Body (tapered column from base to neck)
+    final bodyPath = Path();
+    bodyPath.moveTo(cx - baseW * 0.7, baseY - baseH);
+    bodyPath.quadraticBezierTo(cx - w * 0.22, h * 0.55, cx - w * 0.14, h * 0.38);
+    // Neck pinch
+    bodyPath.quadraticBezierTo(cx - w * 0.1, h * 0.32, cx - w * 0.12, h * 0.28);
+    // Head (round sphere at top)
+    bodyPath.quadraticBezierTo(cx - w * 0.22, h * 0.18, cx, h * 0.08);
+    bodyPath.quadraticBezierTo(cx + w * 0.22, h * 0.18, cx + w * 0.12, h * 0.28);
+    bodyPath.quadraticBezierTo(cx + w * 0.1, h * 0.32, cx + w * 0.14, h * 0.38);
+    bodyPath.quadraticBezierTo(cx + w * 0.22, h * 0.55, cx + baseW * 0.7, baseY - baseH);
+    bodyPath.close();
+
+    // Active glow
+    if (isActive) {
+      final glowPaint = Paint()
+        ..color = baseColor.withOpacity(0.3 + glowIntensity * 0.3)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 + glowIntensity * 4);
+      canvas.drawPath(bodyPath, glowPaint);
+    }
+
+    // Metallic gradient fill
+    final bodyPaint = Paint()
+      ..shader = LinearGradient(
+        colors: [
+          highlightColor,
+          baseColor,
+          Color.lerp(baseColor, Colors.black, 0.4)!,
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        stops: const [0.0, 0.5, 1.0],
+      ).createShader(Rect.fromLTWH(0, 0, w, h));
+
+    // Draw base
+    canvas.drawPath(basePath, bodyPaint);
+    // Draw body
+    canvas.drawPath(bodyPath, bodyPaint);
+
+    // Specular highlight (shiny gloss on head)
+    final specularPaint = Paint()
+      ..color = Colors.white.withOpacity(0.35)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
+    canvas.drawCircle(Offset(cx - w * 0.04, h * 0.14), w * 0.06, specularPaint);
+
+    // Outline stroke
+    final outlinePaint = Paint()
+      ..color = isActive ? Colors.white.withOpacity(0.8) : baseColor.withOpacity(0.6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = isActive ? 1.5 : 0.8;
+    canvas.drawPath(bodyPath, outlinePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ClassicPawnPainter oldDelegate) =>
+      oldDelegate.isActive != isActive || oldDelegate.glowIntensity != glowIntensity;
 }
 
 /// Custom Painter for PBR Walnut & Obsidian Tabletop Grain
