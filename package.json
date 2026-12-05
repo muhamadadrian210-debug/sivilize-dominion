@@ -1,35 +1,31 @@
 {
   "name": "sivilize-dominion",
-  "version": "1.0.0",
-  "description": "A new Flutter project.",
-  "main": "index.js",
-  "directories": {
-    "doc": "docs",
-    "lib": "lib",
-    "test": "test"
-  },
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/muhamadadrian210-debug/sivilize-dominion.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/muhamadadrian210-debug/sivilize-dominion/issues"
-  },
-  "homepage": "https://github.com/muhamadadrian210-debug/sivilize-dominion#readme",
   "dependencies": {
-    "cors": "^2.8.6",
-    "firebase-admin": "^14.3.0"
+    "@neondatabase/serverless": "^0.10.4",
+    "gsap": "3.12.5",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "0.170.0"
   },
   "devDependencies": {
-    "@types/node": "^26.4.0",
-    "@vercel/node": "^9.0.1",
-    "typescript": "^7.0.2"
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@types/three": "0.170.0",
+    "@vercel/node": "^3.2.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.15",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
   }
 }

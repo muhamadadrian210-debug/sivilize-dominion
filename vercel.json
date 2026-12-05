@@ -1,8 +1,6 @@
 {
-  "name": "sivilize-dominion",
-  "framework": null,
-  "buildCommand": "echo 'Use pre-built flutter web'",
-  "outputDirectory": "build/web",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
   "cleanUrls": true,
   "rewrites": [
     {
