@@ -4,11 +4,14 @@ import {
   buyCurrentProperty,
   endTurnAndStep,
   issueBankLoan,
+  passEncounter,
   placeAuctionBid,
   proposeTrade,
   respondTrade,
   rollDiceAndMove,
-  runBotTurn,
+  runBotFinish,
+  runBotRoll,
+  runBotStep,
   settleAuction,
   startAuction,
   upgradeProperty,
@@ -57,10 +60,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!rows.length) return res.status(404).json({ error: 'Match not found' });
 
       const row = rows[0] as { id: string; version: number; status: string; state: MatchState };
-      let state = row.state;
+      const state = row.state;
       let version = row.version;
 
-      // Auto-settle expired live auction cleanly on poll
       if (state.phase === 'AUCTION' && state.activeAuction && Date.now() >= state.activeAuction.expiresAtMs) {
         const logs: AuditLogEntry[] = [];
         settleAuction(state, logs);
@@ -119,11 +121,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       case 'upgrade_property':
         upgradeProperty(state, player.uid, Number(body.tileIdx ?? state.players.find((p) => p.uid === player.uid)?.position ?? 0), logs);
         break;
+      case 'pass_encounter':
+        passEncounter(state, player.uid);
+        break;
       case 'start_auction':
         startAuction(state, player.uid, logs);
         break;
       case 'place_bid':
-        placeAuctionBid(state, player.uid, Number(body.increment ?? 10000), logs);
+        placeAuctionBid(state, player.uid, Number(body.increment ?? 0), logs);
         break;
       case 'settle_auction':
         settleAuction(state, logs);
@@ -138,13 +143,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         respondTrade(state, player.uid, Boolean(body.accept), logs);
         break;
       case 'take_loan':
-        issueBankLoan(state, player.uid, Number(body.principal ?? 300000), logs);
+        issueBankLoan(state, player.uid, Number(body.principal ?? 20_000_000), logs);
         break;
       case 'end_turn':
         endTurnAndStep(state, player.uid, logs);
         break;
+      case 'bot_roll':
+        runBotRoll(state, logs);
+        break;
+      case 'bot_finish':
+        runBotFinish(state, logs);
+        break;
       case 'step_bot':
-        runBotTurn(state, logs);
+        runBotStep(state, logs);
         break;
       default:
         return res.status(400).json({ error: `Unsupported action: ${action}` });

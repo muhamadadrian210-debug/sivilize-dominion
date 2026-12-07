@@ -4,19 +4,17 @@ export default {
   theme: {
     extend: {
       colors: {
-        obsidian: '#080C14',
-        charcoal: '#121826',
-        deepnavy: '#1A2338',
-        gold: '#D4AF37',
-        champagne: '#F3E5AB',
-        sapphire: '#2563EB',
-        ivory: '#F8FAFC',
-        slateMuted: '#94A3B8',
-        emeraldYield: '#10B981',
-        crimsonHazard: '#EF4444',
+        canvasWarm: '#EAE4D7',
+        paperSurface: '#F5F2EB',
+        paperInset: '#EAE5DA',
+        inkPrimary: '#181615',
+        stoneMuted: '#524D46',
+        terracotta: '#9A3412',
+        forestYield: '#166534',
+        crimsonHazard: '#991B1B',
       },
       fontFamily: {
-        display: ['"Cinzel"', 'Georgia', 'serif'],
+        display: ['"Fraunces"', 'Georgia', 'serif'],
         sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'monospace'],
       },

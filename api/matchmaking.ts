@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import crypto from 'node:crypto';
 import { authenticatePlayer, getSql, setCorsAndNoCache } from './_lib/db.js';
 import { addHumanToMatch, createInitialMatchState, fillAiAndStart, type MatchState } from './_lib/rules.js';
+import { KELURAHAN_OPTIONS, type ArenaTier } from './_lib/tiles.js';
 
 function genRoomCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -10,6 +11,11 @@ function genRoomCode(): string {
     out += chars[crypto.randomInt(0, chars.length)];
   }
   return out;
+}
+
+function parseArena(v: unknown): ArenaTier {
+  if (v === 'INDONESIA' || v === 'GLOBAL') return v;
+  return 'NTT';
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -21,7 +27,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const openRooms = await sql`
         SELECT id, room_code, status, version, updated_at,
                jsonb_array_length(state->'players') AS player_count,
-               state->'players'->0->>'name' AS host_name
+               state->'players'->0->>'name' AS host_name,
+               COALESCE(state->>'arena', 'NTT') AS arena
         FROM dom_matches
         WHERE status = 'WAITING' AND updated_at > now() - interval '30 minutes'
         ORDER BY updated_at DESC
@@ -39,18 +46,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const action = String(body.action ?? 'quick_match');
+    const arena = parseArena(body.arena);
+    const domisili = String(body.domisili ?? 'Fatululi').trim().slice(0, 32) || 'Fatululi';
+    const kelOpt = KELURAHAN_OPTIONS.find((k) => k.id === domisili);
+
     const hostInfo = {
       uid: player.uid,
       name: player.name,
-      countryCode: player.flag_code,
+      domisili: kelOpt ? kelOpt.label : domisili,
+      countryCode: kelOpt ? kelOpt.code : player.flag_code,
       mmr: player.mmr,
       pawn: player.equipped_pawn,
+      arena,
     };
 
     if (action === 'quick_match') {
       const waiting = await sql`
         SELECT id, version, state FROM dom_matches
-        WHERE status = 'WAITING' AND updated_at > now() - interval '15 minutes'
+        WHERE status = 'WAITING'
+          AND COALESCE(state->>'arena', 'NTT') = ${arena}
+          AND updated_at > now() - interval '15 minutes'
         ORDER BY updated_at ASC
         LIMIT 1
       `;
@@ -67,7 +82,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return res.status(200).json({ matchId: row.id, roomCode: st.roomCode, version: nextVer, state: st });
         }
       }
-      // Fall through to create a fresh online room
     }
 
     if (action === 'create_room' || action === 'quick_match') {
@@ -89,11 +103,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         WHERE room_code = ${code}
         LIMIT 1
       `;
-      if (!found.length) return res.status(404).json({ error: `Room ${code} not found.` });
+      if (!found.length) return res.status(404).json({ error: `Ruang ${code} tidak ditemukan.` });
       const row = found[0] as { id: string; version: number; state: MatchState };
       const st = row.state;
       if (!addHumanToMatch(st, hostInfo)) {
-        return res.status(409).json({ error: 'Room is full or match already started.' });
+        return res.status(409).json({ error: 'Ruang sudah penuh atau pertandingan sudah berjalan.' });
       }
       const nextVer = row.version + 1;
       await sql`
@@ -111,7 +125,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const row = rows[0] as { id: string; version: number; host_uid: string; state: MatchState };
       const st = row.state;
       if (!st.players.some((p) => p.uid === player.uid)) {
-        return res.status(403).json({ error: 'You are not seated in this match.' });
+        return res.status(403).json({ error: 'Anda tidak terdaftar dalam ruang ini.' });
       }
       fillAiAndStart(st);
       const nextVer = row.version + 1;
@@ -122,7 +136,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       `;
       await sql`
         INSERT INTO dom_transactions (match_id, turn_number, actor_uid, actor_name, action_type, property_name, amount, summary)
-        VALUES (${matchId}, 1, ${player.uid}, ${player.name}, 'MATCH_START', 'SOVEREIGN ARENA', 1500000, ${'Match started with ' + st.players.length + ' delegates.'})
+        VALUES (${matchId}, 1, ${player.uid}, ${player.name}, 'MATCH_START', ${st.arena}, ${st.players[0]?.cash ?? 150000000}, ${'Pertandingan dimulai dengan ' + st.players.length + ' pemain di arena ' + st.arena})
       `;
       return res.status(200).json({ matchId, roomCode: st.roomCode, version: nextVer, state: st });
     }

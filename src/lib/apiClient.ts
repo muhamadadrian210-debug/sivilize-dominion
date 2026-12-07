@@ -1,5 +1,5 @@
 import type { MatchState } from '../../api/_lib/rules';
-import type { LedgerItem, OnlinePlayerProfile } from './types';
+import type { ArenaTier, LedgerItem, OnlinePlayerProfile } from './types';
 
 const TOKEN_KEY = 'sivilize_dominion_token_v2';
 
@@ -54,22 +54,22 @@ export async function equipCosmetic(itemId: string): Promise<OnlinePlayerProfile
   return res.player;
 }
 
-export async function updateProfileName(name: string): Promise<OnlinePlayerProfile> {
+export async function updateProfileName(name: string, domisili?: string): Promise<OnlinePlayerProfile> {
   const res = await reqJson<{ player: OnlinePlayerProfile }>('/api/session', {
     method: 'POST',
-    body: JSON.stringify({ action: 'update_profile', name }),
+    body: JSON.stringify({ action: 'update_profile', name, country: domisili }),
   });
   return res.player;
 }
 
-export async function fetchOpenRooms(): Promise<Array<{ id: string; room_code: string; player_count: number; host_name: string }>> {
-  const res = await reqJson<{ openRooms: Array<{ id: string; room_code: string; player_count: number; host_name: string }> }>('/api/matchmaking');
+export async function fetchOpenRooms(): Promise<Array<{ id: string; room_code: string; player_count: number; host_name: string; arena?: string }>> {
+  const res = await reqJson<{ openRooms: Array<{ id: string; room_code: string; player_count: number; host_name: string; arena?: string }> }>('/api/matchmaking');
   return res.openRooms ?? [];
 }
 
 export async function matchmakingAction(
   action: 'quick_match' | 'create_room' | 'join_room' | 'start_or_fill',
-  payload?: { roomCode?: string; matchId?: string }
+  payload?: { roomCode?: string; matchId?: string; arena?: ArenaTier; domisili?: string }
 ): Promise<{ matchId: string; roomCode: string; version: number; state: MatchState }> {
   return reqJson('/api/matchmaking', {
     method: 'POST',
